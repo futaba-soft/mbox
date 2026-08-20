@@ -267,20 +267,21 @@ const mboxDecorations = EditorView.decorations.of((view) => {
   };
 
   const context = createMboxDecorationContext(view);
-  const firewallRanges = sortDecorationFirewallRanges(providers.flatMap((entry) => {
-    if (!entry.firewallRanges) return [];
+  const collectedFirewallRanges: MboxDecorationFirewallRange[] = [];
+  for (const entry of providers) {
+    if (!entry.firewallRanges) continue;
     try {
-      return entry.firewallRanges(context);
+      collectedFirewallRanges.push(...requireArray(entry.firewallRanges(context), "decorationFirewallRanges()"));
     } catch (error) {
       onDecorationError({ phase: "provider", error, pluginName: entry.pluginName, pluginIndex: entry.pluginIndex });
-      return [];
     }
-  }));
+  }
+  const firewallRanges = sortDecorationFirewallRanges(collectedFirewallRanges);
   const ranges: ReturnType<typeof createDecorationRanges> = [];
   for (const entry of providers) {
     let specs: MboxDecorationSpec[];
     try {
-      specs = entry.provider(context);
+      specs = requireArray(entry.provider(context), "decorations()");
     } catch (error) {
       onDecorationError({ phase: "provider", error, pluginName: entry.pluginName, pluginIndex: entry.pluginIndex });
       continue;
@@ -296,12 +297,32 @@ const mboxDecorations = EditorView.decorations.of((view) => {
   return Decoration.set(ranges, true);
 });
 
+/**
+ * TypeScript already promises an array here; this is for JavaScript hosts,
+ * whose null/undefined return would otherwise escape the provider try/catch
+ * and crash the view where a thrown error would have been contained.
+ */
+function requireArray<T>(value: T[], label: string): T[] {
+  if (!Array.isArray(value)) {
+    throw new TypeError(`${label} must return an array, received ${value === null ? "null" : typeof value}`);
+  }
+  return value;
+}
+
 export function createMboxExtension(options: CreateMboxExtensionOptions = {}): Extension[] {
   const { plugins = [], onDecorationError } = options;
   const themeSpecs = plugins.flatMap((plugin) => (plugin.theme ? [plugin.theme] : []));
+  // A plugin participates in the decoration cycle when it has either hook: a
+  // firewall-only plugin still owns structure, so its ranges must not be
+  // silently ignored just because it draws nothing itself.
   const decorationProviders = plugins.flatMap((plugin, pluginIndex) =>
-    plugin.decorations
-      ? [{ provider: plugin.decorations, firewallRanges: plugin.decorationFirewallRanges, pluginName: plugin.name, pluginIndex }]
+    plugin.decorations || plugin.decorationFirewallRanges
+      ? [{
+          provider: plugin.decorations ?? (() => []),
+          firewallRanges: plugin.decorationFirewallRanges,
+          pluginName: plugin.name,
+          pluginIndex,
+        }]
       : [],
   );
   const pluginKeymaps = plugins.flatMap((plugin) => plugin.keymap ?? []);

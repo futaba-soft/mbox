@@ -962,6 +962,86 @@ describe("createMboxExtension", () => {
     });
   });
 
+  it("reports a decorations() result that is not an array and keeps other plugins rendering", () => {
+    // TypeScript rules this out; a JavaScript host's null return must be
+    // contained like a throw, not crash the view outside the try/catch.
+    const onDecorationError = vi.fn();
+    const state = createEditorState({
+      doc: "ab",
+      extensions: [
+        createMboxExtension({
+          onDecorationError,
+          plugins: [
+            { name: "test/non-array", decorations: (() => null) as unknown as MboxPlugin["decorations"] },
+            { name: "test/healthy", decorations: () => [{ from: 0, to: 1, className: "mbox-healthy-after-non-array" }] },
+          ],
+        }),
+      ],
+    });
+
+    withEditorView(state, ({ parent }) => {
+      expect(parent.querySelector(".mbox-healthy-after-non-array")?.textContent).toBe("a");
+      expect(onDecorationError).toHaveBeenCalledWith(expect.objectContaining({
+        phase: "provider",
+        pluginName: "test/non-array",
+        error: expect.objectContaining({ name: "TypeError" }),
+      }));
+    });
+  });
+
+  it("reports a firewall result that is not an array and keeps rendering", () => {
+    const onDecorationError = vi.fn();
+    const state = createEditorState({
+      doc: "ab",
+      extensions: [
+        createMboxExtension({
+          onDecorationError,
+          plugins: [
+            {
+              name: "test/non-array-firewall",
+              decorationFirewallRanges: (() => null) as unknown as MboxPlugin["decorationFirewallRanges"],
+              decorations: () => [{ from: 0, to: 1, className: "mbox-non-array-firewall-own" }],
+            },
+          ],
+        }),
+      ],
+    });
+
+    withEditorView(state, ({ parent }) => {
+      expect(parent.querySelector(".mbox-non-array-firewall-own")?.textContent).toBe("a");
+      expect(onDecorationError).toHaveBeenCalledWith(expect.objectContaining({
+        phase: "provider",
+        pluginName: "test/non-array-firewall",
+        error: expect.objectContaining({ name: "TypeError" }),
+      }));
+    });
+  });
+
+  it("applies a firewall from a plugin that draws nothing itself", () => {
+    const state = createEditorState({
+      doc: "abc",
+      extensions: [
+        createMboxExtension({
+          plugins: [
+            { name: "test/firewall-only", decorationFirewallRanges: () => [{ from: 0, to: 2 }] },
+            {
+              name: "test/other",
+              decorations: () => [
+                { type: "mark", from: 0, to: 2, className: "mbox-firewalled-mark" },
+                { type: "mark", from: 2, to: 3, className: "mbox-free-mark" },
+              ],
+            },
+          ],
+        }),
+      ],
+    });
+
+    withEditorView(state, ({ parent }) => {
+      expect(parent.querySelector(".mbox-firewalled-mark")).toBeNull();
+      expect(parent.querySelector(".mbox-free-mark")?.textContent).toBe("c");
+    });
+  });
+
 });
 
 
