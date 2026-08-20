@@ -154,9 +154,11 @@ export function getCodeBlockKitLanguageForFileName(fileName: string): LRLanguage
 
 /** One piece of a code block's content: `text` is the already-extracted
  * source (e.g. a fenced block's whole interior, or one scrapbox body line
- * with its required indent marker already stripped), `from`/`to` is the
- * document range that same text occupies. */
-export interface CodeBlockKitSegment extends CodeBlockKitRange {
+ * with its required indent marker already stripped), `from` is the document
+ * offset where that text starts -- the occupied range ends at
+ * `from + text.length`, so no separate end field exists to disagree with it. */
+export interface CodeBlockKitSegment {
+  from: number;
   text: string;
 }
 
@@ -213,11 +215,7 @@ export function createCodeBlockKitHighlightSpecs(
   language: Language,
   tokenClassName: string,
 ): MboxDecorationSpec[] {
-  return createCodeBlockKitSegmentedHighlightSpecs(
-    [{ from: contentFrom, to: contentFrom + value.length, text: value }],
-    language,
-    tokenClassName,
-  );
+  return createCodeBlockKitSegmentedHighlightSpecs([{ from: contentFrom, text: value }], language, tokenClassName);
 }
 
 /** The accepted first token of an info string (e.g. `ts` in
@@ -244,8 +242,10 @@ export function getCodeBlockKitContentLineStarts(content: CodeBlockKitRange, val
     if (nextNewline < 0) {
       break;
     }
+    // Strictly past the previous cursor, so the starts are unique by
+    // construction.
     cursor = content.from + nextNewline + 1;
   }
 
-  return [...new Set(starts)];
+  return starts;
 }

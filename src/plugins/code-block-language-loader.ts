@@ -57,7 +57,7 @@ export interface CodeBlockKitLanguageLoader {
 type LoadState =
   | { status: "loading"; promise: Promise<Language> }
   | { status: "loaded"; language: Language }
-  | { status: "failed"; error: unknown };
+  | { status: "failed" };
 
 /**
  * Settings are written by people, so permit surrounding whitespace. A line
@@ -187,7 +187,7 @@ export function createCodeBlockKitLanguageLoader(
         }
       },
       (error) => {
-        loads.set(key, { status: "failed", error });
+        loads.set(key, { status: "failed" });
         try {
           options.onLoadError?.(languageId, error);
         } catch {

@@ -132,7 +132,7 @@ describe("createCodeBlockKitHighlightSpecs", () => {
 describe("createCodeBlockKitSegmentedHighlightSpecs", () => {
   it("maps a token inside a single segment back to that segment's document range", () => {
     const specs = createCodeBlockKitSegmentedHighlightSpecs(
-      [{ from: 100, to: 112, text: "const x = 1;" }],
+      [{ from: 100, text: "const x = 1;" }],
       javascriptLanguage,
       "test-token",
     );
@@ -143,8 +143,8 @@ describe("createCodeBlockKitSegmentedHighlightSpecs", () => {
   it("maps tokens in multiple segments to each segment's own document range", () => {
     const specs = createCodeBlockKitSegmentedHighlightSpecs(
       [
-        { from: 100, to: 105, text: "const" },
-        { from: 200, to: 202, text: "1;" },
+        { from: 100, text: "const" },
+        { from: 200, text: "1;" },
       ],
       javascriptLanguage,
       "test-token",
@@ -161,8 +161,8 @@ describe("createCodeBlockKitSegmentedHighlightSpecs", () => {
     // one tok-comment token spanning the full "/* comment\ncontinues */".
     const specs = createCodeBlockKitSegmentedHighlightSpecs(
       [
-        { from: 300, to: 310, text: "/* comment" },
-        { from: 400, to: 412, text: "continues */" },
+        { from: 300, text: "/* comment" },
+        { from: 400, text: "continues */" },
       ],
       javascriptLanguage,
       "test-token",
@@ -177,9 +177,9 @@ describe("createCodeBlockKitSegmentedHighlightSpecs", () => {
   it("keeps an empty-text segment's place in the join without emitting a mark for it", () => {
     const specs = createCodeBlockKitSegmentedHighlightSpecs(
       [
-        { from: 100, to: 105, text: "const" },
-        { from: 150, to: 150, text: "" },
-        { from: 200, to: 202, text: "1;" },
+        { from: 100, text: "const" },
+        { from: 150, text: "" },
+        { from: 200, text: "1;" },
       ],
       javascriptLanguage,
       "test-token",

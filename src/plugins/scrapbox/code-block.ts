@@ -34,17 +34,17 @@ export const scrapboxCodeBlockClassNames = {
   token: scrapboxCodeBlockTokenClassName,
 };
 
-/** Each bodyLine's stripped-indent slice as a `{from, to, text}` segment --
- * `from`/`to` is the document range that line's content occupies once its
- * required indent marker is excluded. Shared by the Copy button (joined into
- * one string) and the highlight plugin (parsed as one, but kept as separate
- * document ranges so token positions map back correctly). A line that is
- * only the required indent marker (no content after it) yields an empty
- * `text`, which still takes its place between its neighbors. */
+/** Each bodyLine's stripped-indent slice as a `{from, text}` segment --
+ * `from` is where that line's content starts once its required indent marker
+ * is excluded. Shared by the Copy button (joined into one string) and the
+ * highlight plugin (parsed as one, but kept as separate document positions so
+ * token marks map back correctly). A line that is only the required indent
+ * marker (no content after it) yields an empty `text`, which still takes its
+ * place between its neighbors. */
 function getCodeBlockSegments(input: string, block: ScrapboxCodeBlock): CodeBlockKitSegment[] {
   return block.bodyLines.map((body) => {
     const from = body.from + block.indent + 1;
-    return { from, to: body.logicalTo, text: input.slice(from, body.logicalTo) };
+    return { from, text: input.slice(from, body.logicalTo) };
   });
 }
 

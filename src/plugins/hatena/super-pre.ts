@@ -78,7 +78,7 @@ function getSuperPreCodeBlocks(document: HatenaDocument, input: string): HatenaS
       current = { language: line.superPreLang, segments: [] };
       blocks.push(current);
     } else if (line.superPre === "body" && current) {
-      current.segments.push({ from: line.from, to: line.to, text: input.slice(line.from, line.to) });
+      current.segments.push({ from: line.from, text: input.slice(line.from, line.to) });
     } else if (line.superPre === "closer") {
       current = null;
     }
