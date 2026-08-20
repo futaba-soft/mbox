@@ -267,6 +267,29 @@ describe("createMboxDecorationSetSafe", () => {
     expect(safeSet.size).toBe(strictSet.size);
   });
 
+  it("contains an aggregation failure from deeply overlapping valid specs and reports it without provenance", () => {
+    // Every spec here passes validation on its own; the failure exists only in
+    // combination. CodeMirror's RangeSetBuilder recurses once per simultaneous
+    // overlap, and ~10,000 identical marks overflow the call stack (measured;
+    // the threshold is engine-dependent, so this uses a wide margin). No single
+    // spec is responsible, so the report carries no spec or plugin provenance.
+    // If a future CodeMirror release makes this aggregate cleanly, the
+    // finalizer's catch is up for re-evaluation along with this test.
+    const state = EditorState.create({ doc: "a" });
+    const onDecorationError = vi.fn();
+    const specs: MboxDecorationSpec[] = Array.from({ length: 100_000 }, () => ({ type: "mark", from: 0, to: 1, className: "x" }));
+
+    const decorations = createMboxDecorationSetSafe(state, specs, onDecorationError);
+
+    expect(decorations.size).toBe(0);
+    expect(onDecorationError).toHaveBeenCalledWith({
+      phase: "lowering",
+      error: expect.objectContaining({ name: "RangeError" }),
+    });
+    // The strict test path stays loud: the same combination fails a unit test.
+    expect(() => createMboxDecorationSetStrict(state, specs)).toThrow(RangeError);
+  });
+
   it("drops normalized empty ranges without reporting an error", () => {
     const state = EditorState.create({ doc: "abc" });
     const onDecorationError = vi.fn();

@@ -1017,6 +1017,34 @@ describe("createMboxExtension", () => {
     });
   });
 
+  it("reports a firewall element that is not a range and keeps rendering", () => {
+    const onDecorationError = vi.fn();
+    const state = createEditorState({
+      doc: "ab",
+      extensions: [
+        createMboxExtension({
+          onDecorationError,
+          plugins: [
+            {
+              name: "test/null-firewall-element",
+              decorationFirewallRanges: (() => [null]) as unknown as MboxPlugin["decorationFirewallRanges"],
+              decorations: () => [{ from: 0, to: 1, className: "mbox-null-firewall-own" }],
+            },
+          ],
+        }),
+      ],
+    });
+
+    withEditorView(state, ({ parent }) => {
+      expect(parent.querySelector(".mbox-null-firewall-own")?.textContent).toBe("a");
+      expect(onDecorationError).toHaveBeenCalledWith(expect.objectContaining({
+        phase: "provider",
+        pluginName: "test/null-firewall-element",
+        error: expect.objectContaining({ name: "TypeError" }),
+      }));
+    });
+  });
+
   it("applies a firewall from a plugin that draws nothing itself", () => {
     const state = createEditorState({
       doc: "abc",

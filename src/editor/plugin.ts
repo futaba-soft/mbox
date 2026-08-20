@@ -7,9 +7,11 @@ import { pointerLeaseController, pointerLeaseField } from "./pointer-lease.js";
 // reaches the screen. In one update cycle the live facet builds a context
 // (state + active lines), collects firewall ranges, asks every provider for
 // specs, filters them through the firewall, validates and lowers each spec to
-// CodeMirror decorations, and aggregates the sorted set -- containing every
-// plugin failure (throw, non-array return, malformed spec) as an
-// onDecorationError report instead of letting it take the editor down.
+// CodeMirror decorations, and aggregates the sorted set -- containing plugin
+// failures (throws, non-array or malformed plain-data returns, and spec
+// combinations that break aggregation) as onDecorationError reports instead
+// of letting them take the editor down. Adversarial exotic objects, such as
+// Proxies with stateful traps, are outside this containment.
 
 export type MboxThemeSpec = Parameters<typeof EditorView.theme>[0];
 
@@ -210,10 +212,10 @@ export interface MboxDecorationError {
  * `validateDecorationSpecs` (test-context.ts) uses the throwing variant on
  * purpose, so a broken spec still fails a unit test.
  *
- * The final `Decoration.set` call needs no protection of its own: per-spec
- * validation is exhaustive for everything it reads (probed with the inputs
- * validation deliberately allows -- NaN/Infinity/out-of-cap widget sides,
- * overlapping replaces, coincident boundaries -- none of which make it throw).
+ * This is the exact lowering the live facet applies -- the same per-spec
+ * containment and the same aggregation finalizer, minus firewall filtering
+ * and plugin provenance -- exported so unit tests can pin the safe semantics
+ * without constructing a view.
  */
 export function createMboxDecorationSetSafe(
   state: EditorState,
@@ -222,7 +224,28 @@ export function createMboxDecorationSetSafe(
 ) {
   const ranges: ReturnType<typeof createDecorationRanges> = [];
   appendMboxDecorationRangesSafe(state, specs, ranges, undefined, onDecorationError);
-  return Decoration.set(ranges, true);
+  return finalizeMboxDecorationSet(ranges, onDecorationError);
+}
+
+/**
+ * Aggregation is the one lowering step per-spec validation cannot cover:
+ * every spec can be individually valid while their combination still breaks
+ * CodeMirror. Measured: ~10,000 identical overlapping marks overflow the
+ * RangeSetBuilder's per-overlap recursion (the threshold is engine-
+ * dependent). No single spec is responsible, so the failure is reported
+ * without spec or plugin provenance and the editor keeps rendering with an
+ * empty set for the update.
+ */
+function finalizeMboxDecorationSet(
+  ranges: ReturnType<typeof createDecorationRanges>,
+  onDecorationError?: (error: MboxDecorationError) => void,
+) {
+  try {
+    return Decoration.set(ranges, true);
+  } catch (error) {
+    onDecorationError?.({ phase: "lowering", error });
+    return Decoration.none;
+  }
 }
 
 /**
@@ -279,7 +302,15 @@ const mboxDecorations = EditorView.decorations.of((view) => {
   for (const entry of providers) {
     if (!entry.firewallRanges) continue;
     try {
-      collectedFirewallRanges.push(...requireArray(entry.firewallRanges(context), "decorationFirewallRanges()"));
+      const entryRanges = requireArray(entry.firewallRanges(context), "decorationFirewallRanges()");
+      for (const range of entryRanges) {
+        // Element-level shape check for JavaScript hosts: a null (or other
+        // non-range) element would otherwise crash the sort outside this try.
+        if (typeof range?.from !== "number" || typeof range?.to !== "number") {
+          throw new TypeError("decorationFirewallRanges() must return { from, to } number ranges");
+        }
+      }
+      collectedFirewallRanges.push(...entryRanges);
     } catch (error) {
       onDecorationError({ phase: "provider", error, pluginName: entry.pluginName, pluginIndex: entry.pluginIndex });
     }
@@ -302,7 +333,7 @@ const mboxDecorations = EditorView.decorations.of((view) => {
       onDecorationError,
     );
   }
-  return Decoration.set(ranges, true);
+  return finalizeMboxDecorationSet(ranges, onDecorationError);
 });
 
 /**

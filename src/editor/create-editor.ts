@@ -1,3 +1,10 @@
+// The construction boundary: assembles CodeMirror's baseline setup, a
+// notation's plugin bundle, and the host's own extensions into an EditorState
+// and EditorView. Structural theme rules (what prevents real breakage) are
+// separated from the opt-in presentation themes (what merely looks good), and
+// the shared createNotationEditorState keeps the four notation entry points
+// from re-implementing the same assembly.
+
 import { EditorState, type EditorStateConfig, type Extension } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { indentOnInput } from "@codemirror/language";
