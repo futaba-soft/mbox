@@ -1,12 +1,6 @@
 import { Facet } from "@codemirror/state";
 import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
-import {
-  createImageKitSpecs,
-  ImageKitSelfCancelingMeasureWidget,
-  imageKitTheme,
-  type ImageKitImage,
-  type ImageKitWidgetFactories,
-} from "../image-kit.js";
+import { createImageKitSpecs, imageKitTheme } from "../image-kit.js";
 import type { GfmDocument } from "./parser.js";
 import { getGfmDocumentFromState } from "./parser-cache.js";
 
@@ -62,25 +56,6 @@ export const gfmImagePreviewEnabled = Facet.define<boolean, boolean>({
   combine: (values) => values.some(Boolean),
 });
 
-/**
- * Reserves the preview's HEIGHT only while its line is being edited.
- *
- * Reserving the width as well pushes the raw Markdown sideways, and inside a
- * table cell it is worse than noise: the row is already constrained, so a
- * figure that claims its full width grows the row instead. The figure cancels
- * its own advance rather than relying on a host rule, because the width is
- * responsive and a host cannot know it.
- */
-class GfmImageMeasureWidget extends ImageKitSelfCancelingMeasureWidget {
-  constructor(image: ImageKitImage) {
-    super(image, gfmImageClassNames, gfmImageInternalClassNames);
-  }
-}
-
-const gfmImageWidgetFactories = {
-  measure: (image) => new GfmImageMeasureWidget(image),
-} satisfies ImageKitWidgetFactories;
-
 function createGfmImageSpecs(
   document: GfmDocument,
   source: string | { sliceString(from: number, to: number): string },
@@ -101,7 +76,6 @@ function createGfmImageSpecs(
       // cell. `inTableCell` stays on the record because the reservation is the
       // table's business, not this plugin's.
       renderMode,
-      gfmImageWidgetFactories,
     ),
   );
 }

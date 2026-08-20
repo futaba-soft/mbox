@@ -205,10 +205,6 @@ export async function addImageSizingCSS(page: Page, width: string): Promise<void
         width: var(--mbox-test-image-width);
       }
 
-      #editor .mbox-image-measure {
-        margin-right: calc(-1 * var(--mbox-test-image-width));
-      }
-
       #editor .mbox-image-element {
         max-width: 100%;
       }

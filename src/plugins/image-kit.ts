@@ -133,6 +133,28 @@ export class ImageKitPreviewWidget extends WidgetType {
   }
 }
 
+const measureObserverKey = Symbol("mboxMeasureObserver");
+
+type MeasureFigure = HTMLElement & { [measureObserverKey]?: ResizeObserver };
+
+/**
+ * The hidden measure figure that reserves the preview's HEIGHT while its line
+ * shows raw syntax, and cancels its own inline advance so the raw text is not
+ * shoved sideways. A host cannot cancel that width itself: it is responsive,
+ * so the host does not know it.
+ *
+ * The figure stays in normal flow, because its sizing has to resolve against
+ * the real content width: a wrapper that could clip it would become its
+ * containing block and collapse the width, taking the height with it. Instead
+ * its rendered width is pulled back with a negative inline-end margin, and a
+ * ResizeObserver keeps that margin in step as the content width changes.
+ * Where ResizeObserver is unavailable the margin stays 0 and the figure
+ * degrades to reserving its width as well.
+ *
+ * A subclass that overrides {@link destroy} must call `super.destroy(dom)` so
+ * the observer disconnects. A subclass that wants the old width-reserving
+ * figure overrides `toDOM` to `return this.renderFigure()`.
+ */
 export class ImageKitMeasureWidget extends WidgetType {
   constructor(
     private readonly image: ImageKitImage,
@@ -154,58 +176,6 @@ export class ImageKitMeasureWidget extends WidgetType {
     );
   }
 
-  toDOM(): HTMLElement {
-    return this.renderFigure();
-  }
-
-  /**
-   * The hidden, correctly-sized preview figure whose intrinsic size reserves the
-   * space the visible preview would occupy. Exposed so a subclass can reuse or
-   * customize it (e.g. to reserve only its height, not its width) without
-   * re-deriving the class list and image attributes.
-   */
-  protected renderFigure(): HTMLElement {
-    const figure = document.createElement("figure");
-    figure.className = `${this.classNames.image} ${this.classNames.preview} ${this.measureClassNames.measure}${imageClassNameSuffix(this.image)}`;
-    figure.dataset.src = this.image.src;
-    if (this.image.alt !== undefined) {
-      figure.dataset.alt = this.image.alt;
-    }
-    figure.setAttribute("aria-hidden", "true");
-    figure.appendChild(createImageElement(this.image.src, "", this.classNames.element));
-    return figure;
-  }
-}
-
-function imageDataForWidget(image: ImageKitInfo): ImageKitImage {
-  const { from: _from, to: _to, ...imageData } = image;
-  return imageData;
-}
-
-const measureObserverKey = Symbol("mboxMeasureObserver");
-
-type MeasureFigure = HTMLElement & { [measureObserverKey]?: ResizeObserver };
-
-/**
- * A measure figure that cancels its own inline advance.
- *
- * The plain {@link ImageKitMeasureWidget} reserves the preview's height AND its
- * width, which shoves any same-line text far to the right while the line is
- * being edited. A host can undo that with a negative margin of its own, but
- * only if it knows the figure's width -- which is responsive, so it does not.
- *
- * The figure stays in normal flow, because its sizing has to resolve against
- * the real content width: a wrapper that could clip it would become its
- * containing block and collapse the width, taking the height with it. Instead
- * its rendered width is pulled back with a negative inline-end margin, so the
- * inline advance is ~0 while the height stays, and a ResizeObserver keeps that
- * margin in step as the content width changes.
- *
- * Opt in per notation. The mbox notation deliberately does not use this -- its
- * demo cancels the width in CSS, and changing that would change how an mbox
- * document looks while editing.
- */
-export class ImageKitSelfCancelingMeasureWidget extends ImageKitMeasureWidget {
   toDOM(): HTMLElement {
     const figure = this.renderFigure();
     figure.style.marginInlineEnd = "0px";
@@ -233,6 +203,29 @@ export class ImageKitSelfCancelingMeasureWidget extends ImageKitMeasureWidget {
   destroy(dom: HTMLElement): void {
     (dom as MeasureFigure)[measureObserverKey]?.disconnect();
   }
+
+  /**
+   * The hidden, correctly-sized preview figure whose intrinsic size reserves the
+   * space the visible preview would occupy. Exposed so a subclass can reuse or
+   * customize it (e.g. to reserve the width too, skipping the cancelling
+   * margin) without re-deriving the class list and image attributes.
+   */
+  protected renderFigure(): HTMLElement {
+    const figure = document.createElement("figure");
+    figure.className = `${this.classNames.image} ${this.classNames.preview} ${this.measureClassNames.measure}${imageClassNameSuffix(this.image)}`;
+    figure.dataset.src = this.image.src;
+    if (this.image.alt !== undefined) {
+      figure.dataset.alt = this.image.alt;
+    }
+    figure.setAttribute("aria-hidden", "true");
+    figure.appendChild(createImageElement(this.image.src, "", this.classNames.element));
+    return figure;
+  }
+}
+
+function imageDataForWidget(image: ImageKitInfo): ImageKitImage {
+  const { from: _from, to: _to, ...imageData } = image;
+  return imageData;
 }
 
 export function createImageKitSpecs(

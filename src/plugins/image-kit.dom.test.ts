@@ -80,3 +80,58 @@ describe("createImageKitSpecs", () => {
     expect(dom.className).toContain("test-extra");
   });
 });
+
+describe("ImageKitMeasureWidget resize lifecycle", () => {
+  it("observes the figure, cancels its laid-out inline size, and disconnects on destroy", () => {
+    const observed: Element[] = [];
+    const captured: { callback: ResizeObserverCallback | null } = { callback: null };
+    let disconnects = 0;
+    class MockResizeObserver {
+      constructor(cb: ResizeObserverCallback) {
+        captured.callback = cb;
+      }
+      observe(element: Element): void {
+        observed.push(element);
+      }
+      unobserve(): void {}
+      disconnect(): void {
+        disconnects += 1;
+      }
+    }
+    const original = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+    try {
+      const widget = new ImageKitMeasureWidget({ src: "image.png" }, classNames, measureClassNames);
+      const dom = widget.toDOM();
+
+      // The measure figure itself is observed, and it is not pre-cancelled: the
+      // margin only settles once the observer reports the laid-out size.
+      expect(observed).toEqual([dom]);
+      expect(dom.style.marginInlineEnd).toBe("0px");
+
+      captured.callback?.(
+        [{ target: dom, borderBoxSize: [{ inlineSize: 320, blockSize: 200 }] } as unknown as ResizeObserverEntry],
+        {} as ResizeObserver,
+      );
+      // The full laid-out inline size is cancelled, so the widget adds ~0 inline advance.
+      expect(dom.style.marginInlineEnd).toBe("-320px");
+
+      widget.destroy(dom);
+      expect(disconnects).toBe(1);
+    } finally {
+      globalThis.ResizeObserver = original;
+    }
+  });
+
+  it("reserves the full width, not a stale cancel, when ResizeObserver is unavailable", () => {
+    const original = globalThis.ResizeObserver;
+    // @ts-expect-error -- simulating an environment without ResizeObserver
+    delete globalThis.ResizeObserver;
+    try {
+      const dom = new ImageKitMeasureWidget({ src: "image.png" }, classNames, measureClassNames).toDOM();
+      expect(dom.style.marginInlineEnd).toBe("0px");
+    } finally {
+      globalThis.ResizeObserver = original;
+    }
+  });
+});

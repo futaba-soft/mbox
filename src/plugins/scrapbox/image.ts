@@ -1,7 +1,7 @@
 import type { MboxDecorationSpec, MboxPlugin, MboxThemeSpec } from "../../editor/plugin.js";
 import type { MboxActiveLineNumbers } from "../../editor/focused-line.js";
 import {
-  ImageKitSelfCancelingMeasureWidget,
+  ImageKitMeasureWidget,
   ImageKitPreviewWidget,
   ImageKitTokenWidget,
   createImageKitSpecs,
@@ -95,13 +95,11 @@ export class ScrapboxImagePreviewWidget extends ImageKitPreviewWidget {
 }
 
 /**
- * Reserves the preview's HEIGHT only. Reserving its width as well would shove
- * any same-line text after the image far to the right while the line is being
- * edited -- pure noise. The cancelling mechanism lives in the kit; see
- * {@link ImageKitSelfCancelingMeasureWidget} for why it is a negative margin
- * and a ResizeObserver rather than a wrapper.
+ * Reserves the preview's HEIGHT only. The cancelling mechanism lives in the
+ * kit; see {@link ImageKitMeasureWidget} for why it is a negative margin and a
+ * ResizeObserver rather than a wrapper.
  */
-export class ScrapboxImageMeasureWidget extends ImageKitSelfCancelingMeasureWidget {
+export class ScrapboxImageMeasureWidget extends ImageKitMeasureWidget {
   constructor(image: ImageKitImage) {
     super(image, scrapboxImageClassNames, scrapboxImageInternalClassNames);
   }

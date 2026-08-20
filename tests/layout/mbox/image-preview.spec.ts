@@ -341,6 +341,89 @@ test("clicking image preview does not trigger mbox-specific open or selection ac
   expect(await selectionHead(page)).toBe(beforeHead);
 });
 
+// The two hostless tests below deliberately run with NO host sizing rules: the
+// library must hold the focused line's height without pushing its raw syntax
+// sideways even when the host writes no CSS at all. The layout fixture loads
+// demos/styles.css, so "hostless" requires disabling that stylesheet and
+// proving the disable actually hit it (same discipline as the table spec).
+async function disableDemoStylesheet(page: Page): Promise<void> {
+  const disabledStylesheets = await page.evaluate(() => {
+    const demoSheets = Array.from(document.styleSheets).filter((sheet) => {
+      if (sheet.href?.endsWith("/demos/styles.css")) return true;
+      const owner = sheet.ownerNode;
+      return owner instanceof HTMLElement && owner.dataset.viteDevId?.endsWith("/demos/styles.css");
+    });
+    for (const sheet of demoSheets) sheet.disabled = true;
+    return { count: demoSheets.length, allDisabled: demoSheets.every((sheet) => sheet.disabled) };
+  });
+  expect(disabledStylesheets.count, "demos/styles.css did not produce a stylesheet to disable").toBeGreaterThan(0);
+  expect(disabledStylesheets.allDisabled).toBe(true);
+}
+
+test("hostless focused image line keeps its height and its measure figure adds no inline advance", async ({ page }) => {
+  await routeSvgTestImage(page, "**/mbox-test-image.svg", 320, 200);
+  await openLayoutFixture(page, { plugins: "imagePreview" });
+  await disableDemoStylesheet(page);
+  const doc = "![Large](/mbox-test-image.svg)\nplain";
+  await setDoc(page, doc, doc.length, false);
+  await expect
+    .poll(() => page.locator("#editor .mbox-image-element").evaluate((image) => (image as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
+
+  const unfocusedHeight = await page.locator("#editor .cm-line").first().evaluate((line) => line.getBoundingClientRect().height);
+
+  await setSelection(page, 2);
+  await waitForFocusedImageMeasureToSettle(page);
+
+  // The cancelling margin lands a frame after the observer fires -- poll.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const figure = document.querySelector<HTMLElement>("#editor .mbox-image-measure");
+        if (!figure) throw new Error("no measure figure on the focused line");
+        const style = getComputedStyle(figure);
+        // `marginInlineEnd` is not reported by every engine's computed style;
+        // the physical side is, and this test runs left-to-right.
+        const margin = Number.parseFloat(style.marginInlineEnd || style.marginRight || "0");
+        return Math.abs(figure.getBoundingClientRect().width + margin);
+      }),
+    )
+    .toBeLessThanOrEqual(2);
+
+  const focusedHeight = await page.locator("#editor .cm-line").first().evaluate((line) => line.getBoundingClientRect().height);
+  expect(Math.abs(focusedHeight - unfocusedHeight)).toBeLessThanOrEqual(0.5);
+});
+
+test("hostless RTL focused image line cancels its measure advance on the logical inline end", async ({ page }) => {
+  await routeSvgTestImage(page, "**/mbox-test-image.svg", 320, 200);
+  await openLayoutFixture(page, { plugins: "imagePreview" });
+  await disableDemoStylesheet(page);
+  await page.locator("#editor").evaluate((element) => {
+    (element as HTMLElement).style.direction = "rtl";
+  });
+  const doc = "![Large](/mbox-test-image.svg)\nplain";
+  await setDoc(page, doc, doc.length, false);
+  await expect
+    .poll(() => page.locator("#editor .mbox-image-element").evaluate((image) => (image as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
+
+  await setSelection(page, 2);
+  await waitForFocusedImageMeasureToSettle(page);
+
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const figure = document.querySelector<HTMLElement>("#editor .mbox-image-measure");
+        if (!figure) throw new Error("no measure figure on the focused line");
+        const style = getComputedStyle(figure);
+        // Under `direction: rtl` the logical inline end is the physical LEFT.
+        const margin = Number.parseFloat(style.marginInlineEnd || style.marginLeft || "0");
+        return Math.abs(figure.getBoundingClientRect().width + margin);
+      }),
+    )
+    .toBeLessThanOrEqual(2);
+});
+
 test("keyboard navigation to an image line reveals raw image syntax", async ({ page }) => {
   await routeSvgTestImage(page, "**/mbox-test-image.svg");
   await openLayoutFixture(page, { plugins: "imagePreview" });

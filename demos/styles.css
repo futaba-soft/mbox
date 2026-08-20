@@ -68,10 +68,6 @@ h1 {
   width: var(--mbox-demo-image-width);
 }
 
-#editor .mbox-image-measure {
-  margin-right: calc(-1 * var(--mbox-demo-image-width));
-}
-
 #editor .mbox-image-element {
   max-width: 100%;
 }
@@ -169,12 +165,10 @@ h1 {
   width: var(--mbox-demo-image-width);
 }
 
-/* No `.mbox-gfm-image-measure` rule here, unlike the `.mbox-image-measure` one
-   above: the GFM measure figure now cancels its own inline advance with a
-   negative margin it keeps in step via a ResizeObserver, so a demo rule
-   guessing at its width would be both redundant and wrong once the width
-   changes. The mbox notation's measure widget does NOT do this, which is why
-   its rule stays. */
+/* No `.mbox-gfm-image-measure` rule (and no `.mbox-image-measure` one above):
+   every measure figure cancels its own inline advance with a negative margin
+   it keeps in step via a ResizeObserver, so a demo rule guessing at its width
+   would be both redundant and wrong once the width changes. */
 
 #editor .mbox-gfm-image-element {
   max-width: 100%;

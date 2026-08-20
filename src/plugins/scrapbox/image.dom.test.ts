@@ -8,7 +8,6 @@ import {
   scrapboxImagePreviewClassName,
   scrapboxImageStrongClassName,
   scrapboxImageTokenClassName,
-  ScrapboxImageMeasureWidget,
   ScrapboxImagePreviewWidget,
   ScrapboxImageWidget,
 } from "./image.js";
@@ -136,48 +135,8 @@ describe("createScrapboxImageSpecs", () => {
   });
 });
 
-describe("ScrapboxImageMeasureWidget resize lifecycle", () => {
-  it("observes the figure, cancels its laid-out inline size, and disconnects on destroy", () => {
-    const observed: Element[] = [];
-    const captured: { callback: ResizeObserverCallback | null } = { callback: null };
-    let disconnects = 0;
-    class MockResizeObserver {
-      constructor(cb: ResizeObserverCallback) {
-        captured.callback = cb;
-      }
-      observe(element: Element): void {
-        observed.push(element);
-      }
-      unobserve(): void {}
-      disconnect(): void {
-        disconnects += 1;
-      }
-    }
-    const original = globalThis.ResizeObserver;
-    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
-    try {
-      const widget = new ScrapboxImageMeasureWidget({ src: "https://i.com/a.png" });
-      const dom = widget.toDOM();
-
-      // The measure figure itself is observed, and it is not pre-cancelled: the
-      // margin only settles once the observer reports the laid-out size.
-      expect(observed).toEqual([dom]);
-      expect(dom.style.marginInlineEnd).toBe("0px");
-
-      captured.callback?.(
-        [{ target: dom, borderBoxSize: [{ inlineSize: 320, blockSize: 200 }] } as unknown as ResizeObserverEntry],
-        {} as ResizeObserver,
-      );
-      // The full laid-out inline size is cancelled, so the widget adds ~0 inline advance.
-      expect(dom.style.marginInlineEnd).toBe("-320px");
-
-      widget.destroy(dom);
-      expect(disconnects).toBe(1);
-    } finally {
-      globalThis.ResizeObserver = original;
-    }
-  });
-});
+// The measure widget's resize lifecycle (observe, cancel, disconnect) is the
+// kit's mechanism and is pinned in image-kit.dom.test.ts.
 
 describe("scrapboxImagePlugin", () => {
   it("renders a preview image element in the editor view", () => {
