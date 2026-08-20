@@ -466,3 +466,11 @@ describe("parseHatenaDocument inline links", () => {
     expect(doc.lines[1].links).toEqual([]);
   });
 });
+
+describe("parseHatenaDocument (whitespace-only table cells)", () => {
+  it("anchors a whitespace-only cell's empty content range at the cell start", () => {
+    const cell = parseHatenaDocument("|a|   |").tables[0].rows[0].cells[1];
+
+    expect(cell).toMatchObject({ from: 3, to: 6, header: false, marker: null, content: { from: 3, to: 3 }, value: "" });
+  });
+});

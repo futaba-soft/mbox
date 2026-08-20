@@ -17,6 +17,7 @@ import { decodeString } from "micromark-util-decode-string";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import type { Nodes, Parent, Root } from "mdast";
 import { findPipeOffsets } from "../pipe-table-row.js";
+import { trimmedRange } from "../trimmed-range.js";
 
 export interface GfmRange {
   from: number;
@@ -1345,16 +1346,12 @@ function parseGfmTableRow(text: string, offset: number): GfmTableRow {
   for (let index = 0; index < boundaries.length - 1; index += 1) {
     const cellFrom = boundaries[index] + 1;
     const cellTo = boundaries[index + 1];
-    const rawValue = text.slice(cellFrom, cellTo);
-    const leadingTrim = rawValue.length - rawValue.trimStart().length;
-    const trailingTrim = rawValue.length - rawValue.trimEnd().length;
-    const contentFrom = cellFrom + leadingTrim;
-    const contentTo = cellTo - trailingTrim;
+    const content = trimmedRange(text, cellFrom, cellTo);
     cells.push({
       from: offset + cellFrom,
       to: offset + cellTo,
-      content: { from: offset + contentFrom, to: offset + contentTo },
-      value: text.slice(contentFrom, contentTo),
+      content: { from: offset + content.from, to: offset + content.to },
+      value: content.value,
     });
   }
 

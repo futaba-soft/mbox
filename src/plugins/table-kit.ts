@@ -189,10 +189,6 @@ export function displayWidth(text: string): number {
   return width;
 }
 
-function getTrimmedCellRange(cell: TableKitCell): TableKitRange {
-  return cell.content.from < cell.content.to ? cell.content : cell;
-}
-
 /** One `line` decoration per row: the row's own class (if any) plus the
  * rendered-line suffix outside the active line, and a column-count CSS
  * variable for the row's overall cell-width budget. */
@@ -323,13 +319,15 @@ function createCellSpec(
     return { from: cell.from, to: cell.to, className };
   }
 
-  const range = getTrimmedCellRange(cell);
-  if (range.from === range.to) {
-    return { type: "widget", from: range.from, widget: new TableKitEmptyCellWidget(baseClassName, style, semanticAttributes) };
+  // Callers guarantee content.from <= content.to (the parsers' shared
+  // trimmedRange contract); a whitespace-only cell arrives as an empty content
+  // range and renders as the same point widget a zero-width cell does.
+  if (cell.content.from === cell.content.to) {
+    return { type: "widget", from: cell.content.from, widget: new TableKitEmptyCellWidget(baseClassName, style, semanticAttributes) };
   }
   return {
-    from: range.from,
-    to: range.to,
+    from: cell.content.from,
+    to: cell.content.to,
     className: baseClassName,
     // A whole-run inline widget (such as a GFM link or image) can occupy this
     // exact range. Claim both shared boundaries so CodeMirror nests that
@@ -425,13 +423,10 @@ export function createTableWhitespaceHideSpecs(rows: readonly TableKitRow[], act
     if (activeLines.has(row.line)) {
       return [];
     }
-    return row.cells.filter((cell) => !cell.virtual).flatMap((cell) => {
-      const range = getTrimmedCellRange(cell);
-      return [
-        { type: "replace" as const, from: cell.from, to: range.from },
-        { type: "replace" as const, from: range.to, to: cell.to },
-      ];
-    });
+    return row.cells.filter((cell) => !cell.virtual).flatMap((cell) => [
+      { type: "replace" as const, from: cell.from, to: cell.content.from },
+      { type: "replace" as const, from: cell.content.to, to: cell.to },
+    ]);
   });
 }
 

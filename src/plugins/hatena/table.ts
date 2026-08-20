@@ -82,12 +82,12 @@ function createCellWhitespaceHideSpecs(row: HatenaTableRow, active: boolean): Mb
   }
   return row.cells.flatMap((cell) => {
     // The trimmed run begins at the `*` marker for a header cell, else at the
-    // content; the padding on both sides of it is hidden.
+    // content; the padding on both sides of it is hidden. The parser
+    // guarantees content.from <= content.to (shared trimmedRange contract).
     const trimFrom = cell.marker ? cell.marker.from : cell.content.from;
-    const range = getContentRange(cell);
     return [
       { type: "replace" as const, from: cell.from, to: trimFrom },
-      { type: "replace" as const, from: range.to, to: cell.to },
+      { type: "replace" as const, from: cell.content.to, to: cell.to },
     ];
   });
 }
@@ -99,10 +99,6 @@ function createHeaderMarkerHideSpecs(row: HatenaTableRow, active: boolean): Mbox
   return row.cells.flatMap((cell) =>
     cell.marker ? [{ type: "replace" as const, from: cell.marker.from, to: cell.marker.to }] : [],
   );
-}
-
-function getContentRange(cell: HatenaTableCell): { from: number; to: number } {
-  return cell.content.from < cell.content.to ? cell.content : { from: cell.from, to: cell.to };
 }
 
 export function hatenaTablePlugin(): MboxPlugin {

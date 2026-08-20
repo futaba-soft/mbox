@@ -547,6 +547,19 @@ describe("createTableCellSpecs", () => {
     expect(specs[0]).toMatchObject({ type: "widget", from: 1 });
   });
 
+  it("renders a whitespace-only cell (non-zero raw span, empty content) as a widget, not a padding mark", () => {
+    // "|   |" -> the cell spans the three spaces; its trimmed content is empty
+    // and anchored at the cell start, the parsers' shared trimmedRange contract.
+    const row: TableKitRow = {
+      line: 1,
+      from: 0,
+      to: 5,
+      cells: [{ from: 1, to: 4, content: { from: 1, to: 1 }, value: "" }],
+    };
+    const specs = createTableCellSpecs([row], new Set(), classNames);
+    expect(specs[0]).toMatchObject({ type: "widget", from: 1 });
+  });
+
   it("assigns distinct, increasing sides to same-position virtual cells", () => {
     const row: TableKitRow = {
       line: 1,
@@ -586,6 +599,19 @@ describe("createTableWhitespaceHideSpecs", () => {
 
   it("creates no specs on the row's active line", () => {
     expect(createTableWhitespaceHideSpecs([headerRow()], new Set([1]))).toEqual([]);
+  });
+
+  it("hides a whitespace-only cell's entire padding", () => {
+    const row: TableKitRow = {
+      line: 1,
+      from: 0,
+      to: 5,
+      cells: [{ from: 1, to: 4, content: { from: 1, to: 1 }, value: "" }],
+    };
+    expect(createTableWhitespaceHideSpecs([row], new Set())).toEqual([
+      { type: "replace", from: 1, to: 1 },
+      { type: "replace", from: 1, to: 4 },
+    ]);
   });
 });
 

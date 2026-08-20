@@ -952,4 +952,10 @@ describe("a table inside a blockquote", () => {
 
     expect(arrow.header.cells.map((cell) => cell.value)).toEqual(["> a", "b"]);
   });
+
+  it("anchors a whitespace-only cell's empty content range at the cell start", () => {
+    const blank = table("| a |   |\n| --- | --- |");
+
+    expect(blank.header.cells[1]).toMatchObject({ from: 5, to: 8, content: { from: 5, to: 5 }, value: "" });
+  });
 });

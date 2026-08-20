@@ -62,5 +62,17 @@ describe("parseMboxDocument (table)", () => {
       ]);
     });
 
+    it("anchors a whitespace-only cell's empty content range at the cell start", () => {
+      expect(parseMboxDocument("| a |   |\n| --- | --- |").blocks[0]).toMatchObject({
+        type: "table",
+        header: {
+          cells: [
+            { from: 1, to: 4, content: { from: 2, to: 3 }, value: "a" },
+            { from: 5, to: 8, content: { from: 5, to: 5 }, value: "" },
+          ],
+        },
+      });
+    });
+
   });
 });

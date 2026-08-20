@@ -2,6 +2,7 @@ import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
 import type { ScrapboxDocument, ScrapboxTableBlock } from "./parser.js";
 import { getScrapboxDocumentCacheEntryFromState } from "./parser-cache.js";
 import { projectScrapboxLinkDisplayValue } from "./link.js";
+import { trimmedRange } from "../trimmed-range.js";
 import {
   createTableCellSpecs,
   createTableHeaderRowSpecs,
@@ -45,18 +46,6 @@ const kitClassNames: TableKitClassNames = {
   rawCell: scrapboxTableRawCellClassName,
 };
 
-/** The trimmed content range and text of `input.slice(from, to)`, computed
- * from a single `trim()` call so an all-whitespace (or empty) span yields a
- * zero-length range at a single, well-defined position rather than an
- * inverted `from > to` range (as independently deriving `trimStart`/`trimEnd`
- * boundaries would for that case). */
-function trimRange(input: string, from: number, to: number): TableKitCell["content"] & { value: string } {
-  const raw = input.slice(from, to);
-  const trimmed = raw.trim();
-  const contentFrom = from + raw.indexOf(trimmed);
-  return { from: contentFrom, to: contentFrom + trimmed.length, value: trimmed };
-}
-
 /** One `TableKitRow` per body line: `row.from` is the whole line (indent
  * included), and each cell's raw span starts right after the previous tab (or
  * the line's own indent, for the first cell) -- so table-kit's pipe-hide
@@ -72,7 +61,7 @@ function toKitRows(input: string, block: ScrapboxTableBlock): TableKitRow[] {
 
     for (const rawCell of input.slice(line.content.from, line.logicalTo).split("\t")) {
       const to = from + rawCell.length;
-      const { value, ...content } = trimRange(input, from, to);
+      const { value, ...content } = trimmedRange(input, from, to);
       const displayValue = projectScrapboxLinkDisplayValue(input, line, content.from, content.to);
       cells.push({ from, to, content, value, ...(displayValue === undefined ? {} : { displayValue }) });
       from = to + 1; // skip the tab separator

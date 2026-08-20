@@ -24,6 +24,7 @@
 
 import { findPipeOffsets } from "../pipe-table-row.js";
 import { createLogicalLines, type LogicalLine } from "../logical-lines.js";
+import { trimmedRange } from "../trimmed-range.js";
 
 export interface HatenaRange {
   from: number;
@@ -303,21 +304,17 @@ function parseTableRow(text: string, offset: number, line: number): HatenaTableR
   for (let index = 0; index < boundaries.length - 1; index += 1) {
     const cellFrom = boundaries[index] + 1;
     const cellTo = boundaries[index + 1];
-    const rawValue = text.slice(cellFrom, cellTo);
-    const leadingTrim = rawValue.length - rawValue.trimStart().length;
-    const trailingTrim = rawValue.length - rawValue.trimEnd().length;
-    const trimFrom = cellFrom + leadingTrim;
-    const trimTo = cellTo - trailingTrim;
-    const header = trimFrom < trimTo && text[trimFrom] === "*";
-    const marker = header ? { from: offset + trimFrom, to: offset + trimFrom + 1 } : null;
-    const contentFrom = header ? trimFrom + 1 : trimFrom;
+    const trimmed = trimmedRange(text, cellFrom, cellTo);
+    const header = trimmed.value.startsWith("*");
+    const marker = header ? { from: offset + trimmed.from, to: offset + trimmed.from + 1 } : null;
+    const contentFrom = header ? trimmed.from + 1 : trimmed.from;
     cells.push({
       from: offset + cellFrom,
       to: offset + cellTo,
       header,
       marker,
-      content: { from: offset + contentFrom, to: offset + trimTo },
-      value: text.slice(contentFrom, trimTo),
+      content: { from: offset + contentFrom, to: offset + trimmed.to },
+      value: text.slice(contentFrom, trimmed.to),
     });
   }
 

@@ -7,6 +7,7 @@ import type {
 } from "./types.js";
 import { findPipeOffsets } from "../pipe-table-row.js";
 import { createLogicalLines, type LogicalLine } from "../logical-lines.js";
+import { trimmedRange } from "../trimmed-range.js";
 
 export function parseMboxDocument(input: string): MboxDocument {
   if (input.length === 0) {
@@ -192,20 +193,16 @@ function parseTableRow(text: string, offset: number): MboxTableRow | null {
   for (let index = 0; index < boundaries.length - 1; index += 1) {
     const cellFrom = boundaries[index] + 1;
     const cellTo = boundaries[index + 1];
-    const rawValue = text.slice(cellFrom, cellTo);
-    const leadingTrim = rawValue.length - rawValue.trimStart().length;
-    const trailingTrim = rawValue.length - rawValue.trimEnd().length;
-    const contentFrom = cellFrom + leadingTrim;
-    const contentTo = cellTo - trailingTrim;
+    const content = trimmedRange(text, cellFrom, cellTo);
 
     cells.push({
       from: offset + cellFrom,
       to: offset + cellTo,
       content: {
-        from: offset + contentFrom,
-        to: offset + contentTo,
+        from: offset + content.from,
+        to: offset + content.to,
       },
-      value: text.slice(contentFrom, contentTo),
+      value: content.value,
     });
   }
 
