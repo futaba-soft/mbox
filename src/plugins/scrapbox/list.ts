@@ -147,7 +147,18 @@ function createScrapboxListSpecs(
       },
     ];
 
-    if (line.listType === "bullet") {
+    // The parser sets numberMarker exactly when listType is "number", so the
+    // marker range itself discriminates number lines from bullet lines.
+    const { numberMarker } = line;
+    if (numberMarker) {
+      // The number list keeps its raw marker text; it is only tinted.
+      specs.push({
+        type: "mark",
+        from: numberMarker.from,
+        to: numberMarker.to,
+        className: classNames.number,
+      });
+    } else {
       // Replace the leading indent whitespace with one fixed-width box per
       // level, so the raw spaces never render as editable/selectable text and
       // half/full-width spaces indent identically. Replacing on both focus
@@ -182,13 +193,6 @@ function createScrapboxListSpecs(
           side: 1,
         });
       }
-    } else if (line.listType === "number" && line.numberMarker) {
-      specs.push({
-        type: "mark",
-        from: line.numberMarker.from,
-        to: line.numberMarker.to,
-        className: classNames.number,
-      });
     }
 
     return specs;

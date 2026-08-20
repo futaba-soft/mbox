@@ -1,6 +1,6 @@
 import { WidgetType } from "@codemirror/view";
 import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
-import type { HatenaDocument, HatenaLine } from "./parser.js";
+import type { HatenaDocument, HatenaLine, HatenaQuote } from "./parser.js";
 import { hatenaDecorationProvider } from "./shared.js";
 
 // Blockquote (`>> ... <<`), which Hatena allows to NEST. Nesting is represented
@@ -58,12 +58,12 @@ export class HatenaQuoteCiteWidget extends WidgetType {
   }
 }
 
+type QuotedHatenaLine = HatenaLine & { quote: HatenaQuote };
+
 function createHatenaBlockquoteSpecs(document: HatenaDocument, activeLines: Set<number>): MboxDecorationSpec[] {
-  const runs: HatenaLine[][] = [];
-  for (const line of document.lines) {
-    if (!line.quote) {
-      continue;
-    }
+  const quotedLines = document.lines.filter((line): line is QuotedHatenaLine => line.quote !== null);
+  const runs: QuotedHatenaLine[][] = [];
+  for (const line of quotedLines) {
     const current = runs[runs.length - 1];
     if (!current || current[current.length - 1].line !== line.line - 1) {
       runs.push([]);
@@ -76,9 +76,6 @@ function createHatenaBlockquoteSpecs(document: HatenaDocument, activeLines: Set<
       { type: "lineRange", from: run[0].from, to: run[run.length - 1].to, className: hatenaQuoteBlockClassName },
     ];
     for (const line of run) {
-      if (!line.quote) {
-        continue;
-      }
       specs.push({
         type: "line",
         from: line.from,
