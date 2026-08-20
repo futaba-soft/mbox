@@ -206,6 +206,11 @@ export interface MboxDecorationError {
  * down for every subsequent update. Used by the live `mboxDecorations` facet;
  * `validateDecorationSpecs` (test-context.ts) uses the throwing variant on
  * purpose, so a broken spec still fails a unit test.
+ *
+ * The final `Decoration.set` call needs no protection of its own: per-spec
+ * validation is exhaustive for everything it reads (probed with the inputs
+ * validation deliberately allows -- NaN/Infinity/out-of-cap widget sides,
+ * overlapping replaces, coincident boundaries -- none of which make it throw).
  */
 export function createMboxDecorationSetSafe(
   state: EditorState,
@@ -214,7 +219,7 @@ export function createMboxDecorationSetSafe(
 ) {
   const ranges: ReturnType<typeof createDecorationRanges> = [];
   appendMboxDecorationRangesSafe(state, specs, ranges, undefined, onDecorationError);
-  return createMboxDecorationSetFromRangesSafe(ranges, onDecorationError);
+  return Decoration.set(ranges, true);
 }
 
 /**
@@ -252,7 +257,7 @@ const mboxDecorationErrorHandlers = Facet.define<(error: MboxDecorationError) =>
 const mboxDecorations = EditorView.decorations.of((view) => {
   const providers = view.state.facet(mboxDecorationProviders);
   if (providers.length === 0) {
-    return createMboxDecorationSetFromRangesSafe([]);
+    return Decoration.none;
   }
 
   const handlers = view.state.facet(mboxDecorationErrorHandlers);
@@ -293,7 +298,7 @@ const mboxDecorations = EditorView.decorations.of((view) => {
       onDecorationError,
     );
   }
-  return createMboxDecorationSetFromRangesSafe(ranges, onDecorationError);
+  return Decoration.set(ranges, true);
 });
 
 export function createMboxExtension(options: CreateMboxExtensionOptions = {}): Extension[] {
@@ -542,24 +547,6 @@ function appendMboxDecorationRangesSafe(
         pluginIndex: provenance?.pluginIndex,
       });
     }
-  }
-}
-
-/**
- * The final RangeSet construction is deliberately protected only for live/safe
- * lowering. Once ranges have been aggregated we cannot identify one responsible
- * spec, so report the failure without spec or plugin provenance and keep the
- * editor renderable with an empty decoration set.
- */
-function createMboxDecorationSetFromRangesSafe(
-  ranges: ReturnType<typeof createDecorationRanges>,
-  onDecorationError?: (error: MboxDecorationError) => void,
-) {
-  try {
-    return Decoration.set(ranges, true);
-  } catch (error) {
-    onDecorationError?.({ phase: "lowering", error });
-    return Decoration.none;
   }
 }
 

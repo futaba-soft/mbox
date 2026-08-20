@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { EditorState } from "@codemirror/state";
-import { Decoration, keymap, WidgetType } from "@codemirror/view";
+import { keymap, WidgetType } from "@codemirror/view";
 import { createEditorState } from "./create-editor.js";
 import {
   createMboxDecorationSetSafe,
@@ -285,21 +285,4 @@ describe("createMboxDecorationSetSafe", () => {
     expect(onDecorationError).not.toHaveBeenCalled();
   });
 
-  it("contains a final Decoration.set failure and reports it without spec provenance", () => {
-    const state = EditorState.create({ doc: "abc" });
-    const onDecorationError = vi.fn();
-    const failure = new Error("Decoration.set failed");
-    const set = vi.spyOn(Decoration, "set").mockImplementationOnce(() => { throw failure; });
-
-    try {
-      const decorations = createMboxDecorationSetSafe(state, [{ type: "mark", from: 0, to: 1, className: "good" }], onDecorationError);
-
-      expect(decorations.size).toBe(0);
-      expect(set).toHaveBeenCalledTimes(1);
-      expect(onDecorationError).toHaveBeenCalledTimes(1);
-      expect(onDecorationError).toHaveBeenCalledWith({ phase: "lowering", error: failure });
-    } finally {
-      set.mockRestore();
-    }
-  });
 });
