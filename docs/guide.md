@@ -62,6 +62,8 @@ If you need to choose a notation at runtime rather than at import time, build yo
 
 The GFM layer covers the practical core of the spec — headings, lists, task lists, blockquotes, code blocks, tables, emphasis, links, images, footnotes. HTML and reference links (`[text][id]`) are deliberately not rendered and stay as raw text. Entity references stay raw in body text and link labels, although their decoded values are used where the parser supplies semantics such as a link destination or image source.
 
+The Scrapbox layer is scoped the same way: it matches the notation people commonly write, not the full upstream behavior. The specific rules below — icons, hashtags, image URLs, formulas — come from screen observations of the live service, recorded as fixtures in this repository. Where an observation left a boundary uncovered, mbox picks the conservative reading rather than inferring one, and this guide labels such choices as mbox's own. Reproducing rarely-written edge cases is deliberately out of scope when it would complicate the implementation; if a form you actually write is missing or renders differently, please report it with the concrete input.
+
 ### Scrapbox icons
 
 Scrapbox icon notation supports `[name.icon]` and repeated forms
