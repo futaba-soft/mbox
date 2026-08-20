@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import { EditorState, Prec } from "@codemirror/state";
 import { WidgetType, type EditorView } from "@codemirror/view";
 import { createEditorState, createEditorView } from "./create-editor.js";
-import { pointerLeaseField } from "./focused-line.js";
 import { createMboxExtension, mboxDecorationProviders } from "./plugin.js";
 import { createImageKitSpecs } from "../plugins/image-kit.js";
 import { gfmPlugins } from "../plugins/gfm/index.js";
@@ -73,8 +72,16 @@ function dispatchPointer(target: EventTarget, type: string, options: PointerEven
   }));
 }
 
-function leasedLines(view: EditorView): Array<[number, number]> {
-  return [...view.state.field(pointerLeaseField).entries()];
+/**
+ * Make line 1 the active line, which is what gives a pointer lease its
+ * observable effect: an unleased line 1 immediately reveals its raw syntax
+ * (the widget disappears), while a leased one keeps rendering its widget
+ * until the lease is released. Returns the focus spy for restoration.
+ */
+function activateLineOne(view: EditorView) {
+  const hasFocus = vi.spyOn(view, "hasFocus", "get").mockReturnValue(true);
+  view.dispatch({ selection: { anchor: 1 } });
+  return hasFocus;
 }
 
 function createTwoLinkPointerLeaseState(): EditorState {
@@ -111,7 +118,7 @@ function createRichPointerLeaseState(): EditorState {
 }
 
 describe("createMboxExtension", () => {
-  it("keeps an anchor's line rendered from pointerdown until click completes", () => {
+  it("keeps an anchor's line rendered from pointerdown until click completes, then reveals the raw syntax", () => {
     vi.useFakeTimers();
     try {
       withEditorView(createPointerLeaseState(), ({ parent, view }) => {
@@ -119,16 +126,18 @@ describe("createMboxExtension", () => {
         expect(anchor).not.toBeNull();
 
         dispatchPointer(anchor!, "pointerdown");
-        expect(leasedLines(view)).toEqual([[1, 1]]);
-        const hasFocus = vi.spyOn(view, "hasFocus", "get").mockReturnValue(true);
-        view.dispatch({ selection: { anchor: 1 } });
+        const hasFocus = activateLineOne(view);
+        // Leased: the selection sits on the line, but the widget must survive
+        // so the in-flight click lands on a live anchor.
         const leasedAnchor = parent.querySelector<HTMLAnchorElement>("a[href]");
         expect(leasedAnchor).not.toBeNull();
 
         leasedAnchor!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
         expect(parent.querySelector("a[href]")).not.toBeNull();
         vi.runAllTimers();
-        expect(leasedLines(view)).toEqual([]);
+        // Released: the active line now shows its raw syntax.
+        expect(parent.querySelector("a[href]")).toBeNull();
+        expect(parent.querySelector(".raw-link")?.textContent).toBe("[link]");
         hasFocus.mockRestore();
       });
     } finally {
@@ -141,11 +150,13 @@ describe("createMboxExtension", () => {
     try {
       withEditorView(createPointerLeaseState(), ({ parent, view }) => {
         dispatchPointer(parent.querySelector("a[href]")!, "pointerdown");
+        const hasFocus = activateLineOne(view);
         dispatchPointer(window, "pointerup");
 
-        expect(leasedLines(view)).toEqual([[1, 1]]);
+        expect(parent.querySelector("a[href]")).not.toBeNull();
         vi.runAllTimers();
-        expect(leasedLines(view)).toEqual([]);
+        expect(parent.querySelector("a[href]")).toBeNull();
+        hasFocus.mockRestore();
       });
     } finally {
       vi.useRealTimers();
@@ -154,45 +165,63 @@ describe("createMboxExtension", () => {
 
   it("releases a leased line on pointercancel", () => {
     withEditorView(createPointerLeaseState(), ({ parent, view }) => {
-      const anchor = parent.querySelector("a[href]")!;
-      dispatchPointer(anchor, "pointerdown");
-      expect(leasedLines(view)).toEqual([[1, 1]]);
+      dispatchPointer(parent.querySelector("a[href]")!, "pointerdown");
+      const hasFocus = activateLineOne(view);
+      expect(parent.querySelector("a[href]")).not.toBeNull();
+
       dispatchPointer(window, "pointercancel");
-      expect(leasedLines(view)).toEqual([]);
+      expect(parent.querySelector("a[href]")).toBeNull();
+      hasFocus.mockRestore();
     });
   });
 
   it("releases a leased line on window blur", () => {
     withEditorView(createPointerLeaseState(), ({ parent, view }) => {
       dispatchPointer(parent.querySelector("a[href]")!, "pointerdown", { pointerId: 2 });
-      expect(leasedLines(view)).toEqual([[2, 1]]);
+      // The focus spy keeps the view "focused" through the window blur, so the
+      // release itself stays observable as the raw syntax appearing.
+      const hasFocus = activateLineOne(view);
+      expect(parent.querySelector("a[href]")).not.toBeNull();
+
       window.dispatchEvent(new Event("blur"));
-      expect(leasedLines(view)).toEqual([]);
+      expect(parent.querySelector("a[href]")).toBeNull();
+      hasFocus.mockRestore();
     });
   });
 
   it("releases a leased line when its pointer becomes a drag", () => {
     withEditorView(createPointerLeaseState(), ({ parent, view }) => {
       dispatchPointer(parent.querySelector("a[href]")!, "pointerdown", { clientX: 10, clientY: 10 });
+      const hasFocus = activateLineOne(view);
       dispatchPointer(window, "pointermove", { clientX: 13, clientY: 14 });
-      expect(leasedLines(view)).toEqual([[1, 1]]);
+      expect(parent.querySelector("a[href]")).not.toBeNull();
 
       dispatchPointer(window, "pointermove", { clientX: 14, clientY: 14 });
-      expect(leasedLines(view)).toEqual([]);
+      expect(parent.querySelector("a[href]")).toBeNull();
+      hasFocus.mockRestore();
     });
   });
 
   it("does not lease a non-anchor interaction", () => {
     withEditorView(createPointerLeaseState(), ({ parent, view }) => {
       dispatchPointer(parent.querySelector(".cm-line")!, "pointerdown");
-      expect(leasedLines(view)).toEqual([]);
+      const hasFocus = activateLineOne(view);
+
+      // No lease was taken, so activating the line reveals raw syntax at once.
+      expect(parent.querySelector("a[href]")).toBeNull();
+      hasFocus.mockRestore();
     });
   });
 
   it("does not lease a read-only interaction", () => {
+    // A read-only viewer never reveals raw syntax, so a lease there has no
+    // visible effect either way. What must not happen is the controller
+    // dispatching lease transactions into a viewer at all.
     withEditorView(createPointerLeaseState(true), ({ parent, view }) => {
+      const dispatch = vi.spyOn(view, "dispatch");
       dispatchPointer(parent.querySelector("a[href]")!, "pointerdown");
-      expect(leasedLines(view)).toEqual([]);
+
+      expect(dispatch).not.toHaveBeenCalled();
     });
   });
 
@@ -204,11 +233,13 @@ describe("createMboxExtension", () => {
         dispatchPointer(anchor, "pointerdown", {
           pointerId: 1,
         });
-
-        expect(leasedLines(view)).toEqual([[1, 1]]);
       } finally {
         vi.unstubAllGlobals();
       }
+
+      const hasFocus = activateLineOne(view);
+      expect(parent.querySelector("a[href]")).not.toBeNull();
+      hasFocus.mockRestore();
     });
   });
 
@@ -218,13 +249,15 @@ describe("createMboxExtension", () => {
       withEditorView(createPointerLeaseState(), ({ parent, view }) => {
         const anchor = parent.querySelector("a[href]")!;
         dispatchPointer(anchor, "pointerdown");
+        const hasFocus = activateLineOne(view);
         const child = document.createElement("span");
         parent.querySelector("a[href]")!.append(child);
         child.addEventListener("pointerup", (event) => event.stopPropagation());
         dispatchPointer(child, "pointerup");
         vi.runAllTimers();
 
-        expect(leasedLines(view)).toEqual([]);
+        expect(parent.querySelector("a[href]")).toBeNull();
+        hasFocus.mockRestore();
       });
     } finally {
       vi.useRealTimers();
@@ -239,15 +272,21 @@ describe("createMboxExtension", () => {
         dispatchPointer(first, "pointerdown", { pointerId: 1 });
         const [, second] = [...parent.querySelectorAll("a[href]")];
         dispatchPointer(second, "pointerdown", { pointerId: 2 });
-        expect(leasedLines(view)).toEqual([[1, 1], [2, 1]]);
+        const hasFocus = activateLineOne(view);
+        expect(parent.querySelectorAll("a[href]")).toHaveLength(2);
 
         const [currentFirst] = [...parent.querySelectorAll("a[href]")];
         dispatchPointer(currentFirst, "pointerup", { pointerId: 1 });
         currentFirst.dispatchEvent(new MouseEvent("click", { bubbles: true }));
         vi.runAllTimers();
 
-        expect(leasedLines(view)).toEqual([[2, 1]]);
+        // Pointer 2's lease still holds the LINE, so both widgets survive.
         expect(parent.querySelectorAll("a[href]")).toHaveLength(2);
+
+        dispatchPointer(window, "pointercancel", { pointerId: 2 });
+        expect(parent.querySelectorAll("a[href]")).toHaveLength(0);
+        expect(parent.querySelector(".raw-link")?.textContent).toBe("[one] [two]");
+        hasFocus.mockRestore();
       });
     } finally {
       vi.useRealTimers();
@@ -258,10 +297,8 @@ describe("createMboxExtension", () => {
     withEditorView(createRichPointerLeaseState(), ({ parent, view }) => {
       const control = parent.querySelector<HTMLButtonElement>("[data-mbox-interaction-lease]")!;
       dispatchPointer(control, "pointerdown");
-      const hasFocus = vi.spyOn(view, "hasFocus", "get").mockReturnValue(true);
-      view.dispatch({ selection: { anchor: 1 } });
+      const hasFocus = activateLineOne(view);
 
-      expect(leasedLines(view)).toEqual([[1, 1]]);
       expect(parent.querySelector("a[href]")).not.toBeNull();
       expect(parent.querySelector("[data-mbox-interaction-lease]")).not.toBeNull();
       expect(parent.querySelector(".other-widget")).not.toBeNull();
