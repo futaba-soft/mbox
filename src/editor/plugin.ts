@@ -476,15 +476,16 @@ function createMboxDecorationContext(view: Pick<EditorView, "state" | "hasFocus"
 }
 
 function createDecorationRanges(spec: MboxDecorationSpec, state: EditorState) {
-  const normalizedSpecs = normalizeDecorationSpec(spec, state.doc);
+  const normalized = normalizeDecorationSpec(spec, state.doc);
 
-  return normalizedSpecs.flatMap((normalizedSpec) => lowerDecorationSpec(normalizedSpec, state));
+  return normalized === undefined ? [] : lowerDecorationSpec(normalized, state);
 }
 
-/** Validates coordinates and turns every input spec into zero or more specs
- * that CodeMirror can lower. Empty ranges are valid input: marks and plain
- * replacements disappear, while a replacement widget becomes a point widget. */
-function normalizeDecorationSpec(spec: MboxDecorationSpec, doc: EditorState["doc"]): MboxDecorationSpec[] {
+/** Validates coordinates and turns an input spec into at most one spec that
+ * CodeMirror can lower. Empty ranges are valid input: marks and plain
+ * replacements disappear (undefined), while a replacement widget becomes a
+ * point widget. */
+function normalizeDecorationSpec(spec: MboxDecorationSpec, doc: EditorState["doc"]): MboxDecorationSpec | undefined {
   const documentLength = doc.length;
   switch (spec.type) {
     case undefined:
@@ -492,7 +493,7 @@ function normalizeDecorationSpec(spec: MboxDecorationSpec, doc: EditorState["doc
       validateDecorationPosition(spec.from, documentLength);
       validateDecorationPosition(spec.to, documentLength);
       validateDecorationRange(spec.from, spec.to);
-      return spec.from === spec.to ? [] : [spec];
+      return spec.from === spec.to ? undefined : spec;
     case "replace":
       validateDecorationPosition(spec.from, documentLength);
       validateDecorationPosition(spec.to, documentLength);
@@ -500,19 +501,19 @@ function normalizeDecorationSpec(spec: MboxDecorationSpec, doc: EditorState["doc
       if (doc.sliceString(spec.from, spec.to).includes("\n")) {
         throw new RangeError(`Replace decorations must not span line breaks (from ${spec.from} to ${spec.to})`);
       }
-      if (spec.from !== spec.to) return [spec];
-      return spec.widget ? [{ type: "widget", from: spec.from, widget: spec.widget }] : [];
+      if (spec.from !== spec.to) return spec;
+      return spec.widget ? { type: "widget", from: spec.from, widget: spec.widget } : undefined;
     case "lineRange":
       validateDecorationPosition(spec.from, documentLength);
       validateDecorationPosition(spec.to, documentLength);
       validateDecorationRange(spec.from, spec.to);
-      return [spec];
+      return spec;
     case "widget":
       validateDecorationPosition(spec.from, documentLength);
-      return [spec];
+      return spec;
     case "line":
       validateDecorationPosition(spec.from, documentLength);
-      return [spec];
+      return spec;
   }
 }
 
@@ -582,4 +583,3 @@ function lowerLineRange(spec: MboxLineRangeDecorationSpec, state: EditorState) {
 
   return ranges;
 }
-
