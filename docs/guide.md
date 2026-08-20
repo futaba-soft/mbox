@@ -262,13 +262,50 @@ createEditorView({
 
 `createContentMarkSpec` creates one `MboxMarkDecorationSpec` for a mark that spans the whole *content* of something (a list item's body, or the content of an emphasis/strong span). Such a mark needs `inclusiveStart` / `inclusiveEnd`: when its boundaries exactly match an embedded widget (a link or image), CodeMirror otherwise makes that widget a sibling of the mark, so the mark's styling does not reach the widget. The helper encapsulates those required boundary options, which TypeScript cannot require for an ordinary mark spec.
 
+The shipped notations are built from one further pattern: hide a span's syntax markers while its line is idle, and reveal them on the line being edited. The context passed to `decorations` carries `activeLineNumbers` — the 1-based lines whose raw syntax the editor is currently revealing — next to `state`. Emit `replace` specs over the markers only when the span's line is not active:
+
+```ts
+import type { Text } from "@codemirror/state";
+import { createContentMarkSpec, type MboxDecorationSpec, type MboxPlugin } from "@synpuls/mbox";
+
+// ==text== renders highlighted, with the == markers hidden until edited.
+const cache = new WeakMap<Text, { from: number; to: number; line: number }[]>();
+
+function parseHighlights(doc: Text) {
+  const cached = cache.get(doc);
+  if (cached) return cached;
+  const spans = [...doc.toString().matchAll(/==([^=\n]+)==/g)].map((match) => ({
+    from: match.index,
+    to: match.index + match[0].length,
+    line: doc.lineAt(match.index).number,
+  }));
+  cache.set(doc, spans);
+  return spans;
+}
+
+const highlightPlugin: MboxPlugin = {
+  theme: { ".my-highlight": { backgroundColor: "#fff3b0" } },
+  decorations: ({ state, activeLineNumbers }) =>
+    parseHighlights(state.doc).flatMap((span): MboxDecorationSpec[] => {
+      const content = createContentMarkSpec(span.from + 2, span.to - 2, "my-highlight");
+      return activeLineNumbers.has(span.line)
+        ? [content]
+        : [
+            content,
+            { type: "replace", from: span.from, to: span.from + 2 },
+            { type: "replace", from: span.to - 2, to: span.to },
+          ];
+    }),
+};
+```
+
 Plugin failures are contained. If a plugin's `decorations()` throws, that provider's entire output for the update is dropped and everything else keeps rendering. If lowering finds a reversed range, an out-of-bounds coordinate, or a `replace` range crossing a line break, only that spec is dropped; the provider's other specs remain. Empty mark and replace ranges are normalized instead, so they do not report an error. These failures are silent by default; pass `onDecorationError` to `createXxxEditor` to route them to your error tracking. Exceptions thrown by an error handler are swallowed, so a broken reporter cannot interrupt rendering or prevent other handlers from receiving the failure.
 
 Give a plugin a `name` when you need reports to identify it: `onDecorationError`
 includes `pluginName` and `pluginIndex`, and lowering errors also include the
 failed `spec`.
 
-When testing a plugin like this, `@futaba-soft/mbox/testing` exports `createTestContext`, which builds an `MboxDecorationContext` directly from a document string, and `validateDecorationSpecs`. The latter runs specs through the same normalization and lowering used in production: empty mark and replace ranges are normalized, while invalid positions and reversed ranges fail the test before they reach an editor.
+When testing a plugin like this, `@futaba-soft/mbox/testing` exports `createTestContext`, which builds an `MboxDecorationContext` directly from a document string, and `validateDecorationSpecs`. The latter runs specs through the same normalization and lowering used in production: empty mark and replace ranges are normalized, while invalid positions and reversed ranges fail the test before they reach an editor. `createTestContext` takes a `selection` (a cursor offset or an `anchor`/`head` range) or explicit `activeLines`, so a reveal-pattern plugin can assert both its hidden and its revealed output.
 
 ## Public API surface
 
