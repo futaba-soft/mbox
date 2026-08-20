@@ -198,7 +198,7 @@ function getTrimmedCellRange(cell: TableKitCell): TableKitRange {
  * variable for the row's overall cell-width budget. */
 export function createTableLineSpecs(
   rows: readonly TableKitRow[],
-  activeLines: Set<number>,
+  activeLines: ReadonlySet<number>,
   classNames: TableKitClassNames,
   semantics?: TableKitSemantics,
 ): MboxDecorationSpec[] {
@@ -360,7 +360,7 @@ function createRenderedCellStyle(cell: TableKitCell, columnWidth: number, semant
  * column, or the cell's raw span on its own active line. */
 export function createTableCellSpecs(
   rows: readonly TableKitRow[],
-  activeLines: Set<number>,
+  activeLines: ReadonlySet<number>,
   classNames: TableKitClassNames,
   options: TableKitCellOptions = {},
   semantics?: TableKitSemantics,
@@ -402,7 +402,7 @@ export function createTableCellSpecs(
 
 export function createTableHeaderRowSpecs(
   rows: readonly TableKitRow[],
-  activeLines: Set<number>,
+  activeLines: ReadonlySet<number>,
   semantics?: TableKitSemantics,
 ): MboxDecorationSpec[] {
   if (!semantics || rows.some((row) => activeLines.has(row.line))) return [];
@@ -420,7 +420,7 @@ export function createTableHeaderRowSpecs(
 
 /** Hides the padding around each cell's trimmed content outside the active
  * line — the pipes themselves are `createTablePipeHideSpecs`'s job. */
-export function createTableWhitespaceHideSpecs(rows: readonly TableKitRow[], activeLines: Set<number>): MboxDecorationSpec[] {
+export function createTableWhitespaceHideSpecs(rows: readonly TableKitRow[], activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
   return rows.flatMap((row) => {
     if (activeLines.has(row.line)) {
       return [];
@@ -437,7 +437,7 @@ export function createTableWhitespaceHideSpecs(rows: readonly TableKitRow[], act
 
 /** Hides the leading, inter-cell, and trailing pipe (and any padding
  * touching it) outside the active line. */
-export function createTablePipeHideSpecs(rows: readonly TableKitRow[], activeLines: Set<number>): MboxDecorationSpec[] {
+export function createTablePipeHideSpecs(rows: readonly TableKitRow[], activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
   return rows.flatMap((row) => {
     const physicalCells = row.cells.filter((cell) => !cell.virtual);
     if (activeLines.has(row.line) || physicalCells.length === 0) {

@@ -56,7 +56,7 @@ export class GfmFootnoteRefWidget extends WidgetType {
 function createGfmFootnoteSpecs(
   document: GfmDocument,
   state: EditorState,
-  activeLines: Set<number>,
+  activeLines: ReadonlySet<number>,
 ): MboxDecorationSpec[] {
   const definitionsByIdentifier = new Map(document.footnoteDefinitions.map((definition) => [definition.identifier, definition]));
   const isDefinitionInactive = (definition: GfmDocument["footnoteDefinitions"][number]) => {

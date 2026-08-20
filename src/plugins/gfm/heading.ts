@@ -19,7 +19,7 @@ export const gfmHeadingClassNames = {
 const gfmHeadingLevelClassName = (level: number): string =>
   gfmHeadingClassNames[`h${level}` as keyof typeof gfmHeadingClassNames];
 
-function createGfmHeadingSpecs(document: GfmDocument, activeLines: Set<number>): MboxDecorationSpec[] {
+function createGfmHeadingSpecs(document: GfmDocument, activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
   return document.headings.flatMap((heading) => {
     const isActive = activeLines.has(heading.line) || (heading.setextUnderline !== undefined && activeLines.has(heading.setextUnderline.line));
     const levelClassName = gfmHeadingLevelClassName(heading.level);

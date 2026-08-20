@@ -60,7 +60,7 @@ export class HatenaQuoteCiteWidget extends WidgetType {
 
 type QuotedHatenaLine = HatenaLine & { quote: HatenaQuote };
 
-function createHatenaBlockquoteSpecs(document: HatenaDocument, activeLines: Set<number>): MboxDecorationSpec[] {
+function createHatenaBlockquoteSpecs(document: HatenaDocument, activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
   const quotedLines = document.lines.filter((line): line is QuotedHatenaLine => line.quote !== null);
   const runs: QuotedHatenaLine[][] = [];
   for (const line of quotedLines) {

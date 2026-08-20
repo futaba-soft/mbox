@@ -11,7 +11,7 @@ function createMarkerSpecs(document: MboxDocument): MboxDecorationSpec[] {
   );
 }
 
-function createSyntaxHideSpecs(document: MboxDocument, activeLineNumbers: Set<number>): MboxDecorationSpec[] {
+function createSyntaxHideSpecs(document: MboxDocument, activeLineNumbers: ReadonlySet<number>): MboxDecorationSpec[] {
   return document.blocks.flatMap((block) =>
     "syntax" in block && !activeLineNumbers.has(block.line)
       ? [{ type: "mark", from: block.syntax.from, to: block.syntax.to, className: plainMarkerHideClassName }]

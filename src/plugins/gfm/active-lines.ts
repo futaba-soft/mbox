@@ -9,7 +9,7 @@ export interface GfmLineSpan {
  * one on an active line means checking every line it covers, not just its
  * first.
  */
-export function isLineSpanActive(span: GfmLineSpan, activeLines: Set<number>): boolean {
+export function isLineSpanActive(span: GfmLineSpan, activeLines: ReadonlySet<number>): boolean {
   for (let line = span.startLine; line <= span.endLine; line += 1) {
     if (activeLines.has(line)) {
       return true;

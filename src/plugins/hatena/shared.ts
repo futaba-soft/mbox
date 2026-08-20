@@ -14,7 +14,7 @@ import { getHatenaDocumentFromState } from "./parser-cache.js";
  * so each plugin only supplies its builder.
  */
 export function hatenaDecorationProvider(
-  create: (document: HatenaDocument, activeLines: Set<number>) => MboxDecorationSpec[],
+  create: (document: HatenaDocument, activeLines: ReadonlySet<number>) => MboxDecorationSpec[],
 ): MboxDecorationProvider {
   return (context) => create(getHatenaDocumentFromState(context.state), context.activeLineNumbers);
 }
@@ -30,7 +30,7 @@ export type HatenaLiteralBlockRole = "opener" | "body" | "closer" | null;
  */
 export function emitLiteralBlockSpecs(
   document: HatenaDocument,
-  activeLines: Set<number>,
+  activeLines: ReadonlySet<number>,
   options: {
     roleOf: (line: HatenaLine) => HatenaLiteralBlockRole;
     className: string;

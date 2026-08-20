@@ -45,7 +45,7 @@ export class HatenaFootnoteWidget extends WidgetType {
 function createHatenaFootnoteSpecs(
   document: HatenaDocument,
   source: string | { sliceString(from: number, to: number): string },
-  activeLines: Set<number>,
+  activeLines: ReadonlySet<number>,
 ): MboxDecorationSpec[] {
   return document.lines.flatMap((line) => {
     if (line.footnotes.length === 0) {

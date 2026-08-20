@@ -212,7 +212,7 @@ function hasAbsoluteHttpScheme(href: string, parsedUrl: URL): boolean {
 function createGfmLinkSpecs(
   document: GfmDocument,
   source: string | { sliceString(from: number, to: number): string },
-  activeLines: Set<number>,
+  activeLines: ReadonlySet<number>,
   linkUrl: (url: string) => string,
   allowedProtocols: ReadonlySet<string>,
   renderImages: boolean,

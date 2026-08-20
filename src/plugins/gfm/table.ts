@@ -76,7 +76,7 @@ function normalizeImageMinimumColumnWidth(value: number | undefined): number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : defaultImageMinimumColumnWidth;
 }
 
-function toKitRows(table: GfmTable, activeLines: Set<number>, imageMinimumColumnWidth: number): TableKitRow[] {
+function toKitRows(table: GfmTable, activeLines: ReadonlySet<number>, imageMinimumColumnWidth: number): TableKitRow[] {
   const logicalColumnCount = table.header.cells.length;
   const withAlign = (row: GfmTable["header"], bodyRow = false, active = false) => {
     // GFM's excess-cell rule is an idle rendering policy. Keep the physical
@@ -126,7 +126,7 @@ function toKitRows(table: GfmTable, activeLines: Set<number>, imageMinimumColumn
   ];
 }
 
-function createGfmTableSpecs(document: GfmDocument, activeLines: Set<number>, imageMinimumColumnWidth: number): MboxDecorationSpec[] {
+function createGfmTableSpecs(document: GfmDocument, activeLines: ReadonlySet<number>, imageMinimumColumnWidth: number): MboxDecorationSpec[] {
   return document.tables.flatMap((table) => createSpecsForTable(table, activeLines, imageMinimumColumnWidth));
 }
 
@@ -140,7 +140,7 @@ function imageColumnWidthFor(state: EditorState, options: GfmTablePluginOptions)
   return state.facet(gfmImagePreviewEnabled) ? normalizeImageMinimumColumnWidth(options.imageMinimumColumnWidth) : 0;
 }
 
-function createGfmTableDiscardedTailRanges(document: GfmDocument, activeLines: Set<number>) {
+function createGfmTableDiscardedTailRanges(document: GfmDocument, activeLines: ReadonlySet<number>) {
   return document.tables.flatMap((table) => {
     const columnCount = table.header.cells.length;
     return table.rows.flatMap((row, index) => {
@@ -153,7 +153,7 @@ function createGfmTableDiscardedTailRanges(document: GfmDocument, activeLines: S
   });
 }
 
-function createSpecsForTable(table: GfmTable, activeLines: Set<number>, imageMinimumColumnWidth: number): MboxDecorationSpec[] {
+function createSpecsForTable(table: GfmTable, activeLines: ReadonlySet<number>, imageMinimumColumnWidth: number): MboxDecorationSpec[] {
   let rows = toKitRows(table, activeLines, imageMinimumColumnWidth);
   const semantics = rows.some((row) => activeLines.has(row.line))
     ? undefined

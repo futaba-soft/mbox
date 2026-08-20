@@ -19,7 +19,7 @@ export const gfmInlineCodeClassName = "mbox-gfm-code";
 
 function createGfmInlineCodeSpecs(
   document: GfmDocument,
-  activeLines: Set<number>,
+  activeLines: ReadonlySet<number>,
   excludeMathSpans: boolean,
 ): MboxDecorationSpec[] {
   const mathCodeSpans = excludeMathSpans

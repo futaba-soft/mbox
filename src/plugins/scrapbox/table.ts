@@ -88,7 +88,7 @@ function toKitRows(input: string, block: ScrapboxTableBlock): TableKitRow[] {
   });
 }
 
-function createScrapboxTableSpecs(input: string, document: ScrapboxDocument, activeLines: Set<number>): MboxDecorationSpec[] {
+function createScrapboxTableSpecs(input: string, document: ScrapboxDocument, activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
   return document.tableBlocks.flatMap((block) => {
     const opener = block.openerLine;
     const keywordEnd = opener.content.from + tableKeywordLength;

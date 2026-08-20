@@ -44,7 +44,7 @@ export const gfmCodeBlockClassNames = {
 
 function createGfmCodeBlockSpecs(
   document: GfmDocument,
-  activeLines: Set<number>,
+  activeLines: ReadonlySet<number>,
   excludeMathFences: boolean,
 ): MboxDecorationSpec[] {
   return document.codeBlocks.flatMap((block) =>
@@ -52,7 +52,7 @@ function createGfmCodeBlockSpecs(
   );
 }
 
-function createSpecsForBlock(block: GfmCodeBlock, activeLines: Set<number>): MboxDecorationSpec[] {
+function createSpecsForBlock(block: GfmCodeBlock, activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
   // The container is drawn for every block (fenced or indented) via one lineRange.
   const specs: MboxDecorationSpec[] = [
     { type: "lineRange", from: block.from, to: block.to, className: gfmCodeBlockClassName },

@@ -14,7 +14,7 @@ export const hatenaDefinitionLineClassName = "mbox-hatena-deflist";
 export const hatenaDefinitionContinuationClassName = "mbox-hatena-deflist-cont";
 export const hatenaDefinitionTermClassName = "mbox-hatena-deflist-term";
 
-function createHatenaDefinitionSpecs(document: HatenaDocument, activeLines: Set<number>): MboxDecorationSpec[] {
+function createHatenaDefinitionSpecs(document: HatenaDocument, activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
   return document.lines.flatMap((line) => {
     const definition = line.definition;
     if (!definition) {

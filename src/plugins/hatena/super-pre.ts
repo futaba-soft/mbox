@@ -39,7 +39,7 @@ export class HatenaSuperPreLangWidget extends WidgetType {
   }
 }
 
-function createHatenaSuperPreSpecs(document: HatenaDocument, activeLines: Set<number>): MboxDecorationSpec[] {
+function createHatenaSuperPreSpecs(document: HatenaDocument, activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
   return emitLiteralBlockSpecs(document, activeLines, {
     roleOf: (line) => line.superPre,
     className: hatenaSuperPreClassName,

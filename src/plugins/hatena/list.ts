@@ -80,7 +80,7 @@ function hatenaListHangEm(depth: number): number {
   return hatenaListMarkerSlotWidthEm + Math.max(0, depth - 1) * hatenaListIndentLevelWidthEm;
 }
 
-function createHatenaListSpecs(document: HatenaDocument, activeLines: Set<number>): MboxDecorationSpec[] {
+function createHatenaListSpecs(document: HatenaDocument, activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
   return document.lines.flatMap((line) => {
     if (!line.list) {
       return [];

@@ -11,7 +11,7 @@ import { emitLiteralBlockSpecs, hatenaDecorationProvider, literalBlockTheme } fr
 // block; the `>|` / `|<` markers are hidden while inactive.
 export const hatenaPreClassName = "mbox-hatena-pre";
 
-function createHatenaPreSpecs(document: HatenaDocument, activeLines: Set<number>): MboxDecorationSpec[] {
+function createHatenaPreSpecs(document: HatenaDocument, activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
   // A plain pre never reveals a widget in place of a marker (unlike super-pre,
   // which shows a language label), so it passes no `widgetFor`.
   return emitLiteralBlockSpecs(document, activeLines, {

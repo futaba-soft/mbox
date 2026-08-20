@@ -84,7 +84,7 @@ const gfmImageWidgetFactories = {
 function createGfmImageSpecs(
   document: GfmDocument,
   source: string | { sliceString(from: number, to: number): string },
-  activeLines: Set<number>,
+  activeLines: ReadonlySet<number>,
   options: GfmImagePluginOptions,
 ): MboxDecorationSpec[] {
   const renderMode = options.renderMode ?? defaultRenderMode;

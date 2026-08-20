@@ -7,9 +7,12 @@ import { pointerLeaseField } from "./pointer-lease.js";
 // lease is holding rendered (see pointer-lease.ts). A blurred editor has no
 // active lines -- every line shows its rendered form.
 
-export type MboxActiveLineNumbers = Set<number>;
+/** Read-only on purpose: one context object is shared by every decoration
+ * provider in an update, so a mutable set would let one plugin silently
+ * change what the next one sees. */
+export type MboxActiveLineNumbers = ReadonlySet<number>;
 
-export function getActiveLineNumbersFromState(state: EditorState): MboxActiveLineNumbers {
+export function getActiveLineNumbersFromState(state: EditorState): Set<number> {
   const numbers = new Set<number>();
 
   for (const range of state.selection.ranges) {

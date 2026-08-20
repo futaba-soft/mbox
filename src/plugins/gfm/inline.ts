@@ -33,7 +33,7 @@ const gfmInlineTagNames: Record<GfmInlineStyleType, string> = {
   delete: "del",
 };
 
-function createGfmInlineSpecs(document: GfmDocument, activeLines: Set<number>): MboxDecorationSpec[] {
+function createGfmInlineSpecs(document: GfmDocument, activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
   const styleSpecs = document.inlineStyles.flatMap((style) =>
     createInlineStyleKitSpecs(
       {
@@ -53,7 +53,7 @@ function createGfmInlineSpecs(document: GfmDocument, activeLines: Set<number>): 
 // trailing `\`. On an idle line it is replaced away so the break reads as clean
 // text; on the active line it returns so the user sees what produces the break.
 // The two-trailing-spaces form has no visible marker, so there is nothing to hide.
-function createGfmHardBreakSpecs(document: GfmDocument, activeLines: Set<number>): MboxDecorationSpec[] {
+function createGfmHardBreakSpecs(document: GfmDocument, activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
   return document.hardBreaks.flatMap((hardBreak) => {
     if (!hardBreak.backslash || activeLines.has(hardBreak.line)) {
       return [];
@@ -64,7 +64,7 @@ function createGfmHardBreakSpecs(document: GfmDocument, activeLines: Set<number>
 
 // A backslash escape renders as just the escaped character on idle lines — the
 // `\` itself is syntax, revealed like any other marker on the active line.
-function createGfmEscapeSpecs(document: GfmDocument, activeLines: Set<number>): MboxDecorationSpec[] {
+function createGfmEscapeSpecs(document: GfmDocument, activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
   return document.escapes.flatMap((escape) => {
     if (activeLines.has(escape.line)) {
       return [];

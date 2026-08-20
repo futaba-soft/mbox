@@ -47,7 +47,7 @@ const kitClassNames: TableKitClassNames = {
   rawCell: hatenaTableRawCellClassName,
 };
 
-function createHatenaTableSpecs(document: HatenaDocument, activeLines: Set<number>): MboxDecorationSpec[] {
+function createHatenaTableSpecs(document: HatenaDocument, activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
   return document.tables.flatMap((table) => createSpecsForTable(table, activeLines));
 }
 
@@ -64,7 +64,7 @@ function toKitRows(table: HatenaTable): TableKitRow[] {
   }));
 }
 
-function createSpecsForTable(table: HatenaTable, activeLines: Set<number>): MboxDecorationSpec[] {
+function createSpecsForTable(table: HatenaTable, activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
   const rows = toKitRows(table);
   return [
     ...createTableLineSpecs(rows, activeLines, kitClassNames, { tableId: `hatena-table-${table.from}`, isHeaderCell: (row, _rowIndex, columnIndex) => Boolean(row.cells[columnIndex]?.className) }),

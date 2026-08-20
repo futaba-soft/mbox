@@ -93,7 +93,7 @@ export class GfmTaskCheckboxWidget extends WidgetType {
   }
 }
 
-function createGfmListSpecs(document: GfmDocument, activeLines: Set<number>, state: EditorState): MboxDecorationSpec[] {
+function createGfmListSpecs(document: GfmDocument, activeLines: ReadonlySet<number>, state: EditorState): MboxDecorationSpec[] {
   return document.listItems.flatMap((item) => {
     const className = item.task
       ? `${gfmListLineClassName} ${gfmListDepthClassName(item.depth)} ${gfmTaskLineClassName}`

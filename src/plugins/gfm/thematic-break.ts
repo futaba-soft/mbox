@@ -23,7 +23,7 @@ export class GfmThematicBreakWidget extends WidgetType {
   }
 }
 
-function createGfmThematicBreakSpecs(document: GfmDocument, activeLines: Set<number>): MboxDecorationSpec[] {
+function createGfmThematicBreakSpecs(document: GfmDocument, activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
   return document.thematicBreaks.flatMap((rule) => {
     const specs: MboxDecorationSpec[] = [
       { type: "line", from: rule.from, className: gfmThematicBreakLineClassName },

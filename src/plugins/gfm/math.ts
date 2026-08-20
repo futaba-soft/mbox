@@ -99,7 +99,7 @@ export class GfmMathWidget extends WidgetType {
   }
 }
 
-function hasActiveLine(block: GfmCodeBlock, activeLines: Set<number>): boolean {
+function hasActiveLine(block: GfmCodeBlock, activeLines: ReadonlySet<number>): boolean {
   for (let line = block.firstLine; line <= block.lastLine; line += 1) {
     if (activeLines.has(line)) {
       return true;
@@ -111,7 +111,7 @@ function hasActiveLine(block: GfmCodeBlock, activeLines: Set<number>): boolean {
 function createGfmMathSpecs(
   document: GfmDocument,
   source: Text,
-  activeLines: Set<number>,
+  activeLines: ReadonlySet<number>,
   render: GfmMathRenderer | undefined,
 ): MboxDecorationSpec[] {
   if (!render) {
@@ -127,7 +127,7 @@ function createGfmMathSpecs(
 function createGfmInlineMathSpecs(
   document: GfmDocument,
   source: Text,
-  activeLines: Set<number>,
+  activeLines: ReadonlySet<number>,
   render: GfmMathRenderer | undefined,
 ): MboxDecorationSpec[] {
   if (!render) {

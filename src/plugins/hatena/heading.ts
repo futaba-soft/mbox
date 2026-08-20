@@ -19,7 +19,7 @@ function levelClassName(level: number): string {
 }
 
 // `activeLines` is the public `MboxDecorationContext.activeLineNumbers` type.
-function createHatenaHeadingSpecs(document: HatenaDocument, activeLines: Set<number>): MboxDecorationSpec[] {
+function createHatenaHeadingSpecs(document: HatenaDocument, activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
   return document.lines.flatMap((line) => {
     if (!line.heading) {
       return [];

@@ -17,7 +17,7 @@ import { getGfmDocumentFromState } from "./parser-cache.js";
 //    hide, yet still sits inside the container.
 export const gfmQuoteClassName = "mbox-gfm-quote";
 
-function createGfmQuoteSpecs(document: GfmDocument, activeLines: Set<number>): MboxDecorationSpec[] {
+function createGfmQuoteSpecs(document: GfmDocument, activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
   const containers: MboxDecorationSpec[] = document.blockquotes.map((block) => ({
     type: "lineRange",
     from: block.from,

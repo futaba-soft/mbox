@@ -62,7 +62,7 @@ export class HatenaLinkWidget extends WidgetType {
 function createHatenaLinkSpecs(
   document: HatenaDocument,
   source: string | { sliceString(from: number, to: number): string },
-  activeLines: Set<number>,
+  activeLines: ReadonlySet<number>,
   idUrl: (name: string) => string,
 ): MboxDecorationSpec[] {
   // Active lines keep the raw link syntax so the user edits it directly.
