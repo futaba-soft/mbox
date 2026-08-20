@@ -27,8 +27,10 @@ untrusted documents must define the resource and navigation policies around it.
   as IP, user-agent, or referrer tracking, bandwidth use, and image-decoding
   resource consumption. They can also become SSRF risks when a host performs
   server-side rendering, uses an image proxy, or fetches from an internal
-  network. Use the default `"token"` mode unless external image loading is
-  intended, and enforce appropriate URL, network, CSP, and privacy policies.
+  network. The GFM namespace defaults to `"preview"`; mbox and Scrapbox default
+  to `"token"`. Pass `image: { renderMode: "token" }` explicitly unless
+  external image loading is intended, and enforce appropriate URL, network,
+  CSP, and privacy policies.
 - GFM link destinations, including `linkUrl` return values, are revalidated
   against the allowlist and permanently blocked protocols. Host-supplied
   `pageUrl`, `iconUrl`, `idUrl`, Scrapbox `image: { resolveSrc }`, and mbox or

@@ -225,8 +225,10 @@ UI-observation fixtures, unlike public-API material such as
 tests and contains only values a person can read from the screen, never
 upstream HTML, class names, or DOM structure. Put these records in
 `tests/fixtures/<notation>/`; tests compare their recorded values with mbox
-output only and never execute an upstream implementation fragment. There are no
-UI-observation examples yet; the format is already fixed.
+output only and never execute an upstream implementation fragment. The
+Scrapbox records (`tests/fixtures/scrapbox/*.observed.json` — icons, images,
+formulas, hashtags, parser-order observations) are the shipped examples of
+this shape.
 
 ### Upstream oracle fixtures
 
