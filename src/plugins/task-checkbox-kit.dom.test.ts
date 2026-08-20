@@ -1,7 +1,12 @@
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { describe, expect, it } from "vitest";
-import { createTaskCheckboxInput, updateTaskCheckboxInput } from "./task-checkbox-kit.js";
+import {
+  createTaskCheckboxInput,
+  createTaskCheckboxSlot,
+  updateTaskCheckboxInput,
+  updateTaskCheckboxSlot,
+} from "./task-checkbox-kit.js";
 
 function createView(doc: string, extensions: Extension = []): EditorView {
   return new EditorView({ state: EditorState.create({ doc, extensions }) });
@@ -102,6 +107,83 @@ describe("createTaskCheckboxInput", () => {
     input.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
 
     expect(view.state.doc.toString()).toBe("- [ ] task");
+
+    view.destroy();
+  });
+});
+
+describe("createTaskCheckboxSlot", () => {
+  it("creates a wrapper carrying the slot class with the checkbox as its only child", () => {
+    const view = createView("- [ ] task");
+    const slot = createTaskCheckboxSlot(view, { checked: false, from: 2, to: 5, className: "test-checkbox" }, "test-slot");
+
+    expect(slot.tagName).toBe("SPAN");
+    expect(slot.className).toBe("test-slot");
+    expect(slot.childElementCount).toBe(1);
+    const input = slot.firstElementChild;
+    expect(input).toBeInstanceOf(HTMLInputElement);
+    expect((input as HTMLInputElement).type).toBe("checkbox");
+    expect((input as HTMLInputElement).className).toBe("test-checkbox");
+
+    view.destroy();
+  });
+});
+
+describe("updateTaskCheckboxSlot", () => {
+  it("rebinds the input inside a slot it created and reports success", () => {
+    const view = createView("- [ ] first\n- [x] second");
+    const slot = createTaskCheckboxSlot(view, { checked: false, from: 2, to: 5 }, "test-slot");
+
+    const updated = updateTaskCheckboxSlot(slot, view, { checked: true, from: 14, to: 17 }, "test-slot");
+
+    expect(updated).toBe(true);
+    const input = slot.firstElementChild as HTMLInputElement;
+    expect(input.checked).toBe(true);
+    input.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    expect(view.state.doc.toString()).toBe("- [ ] first\n- [ ] second");
+
+    view.destroy();
+  });
+
+  it("rejects an element whose class is not the slot class", () => {
+    const view = createView("- [ ] task");
+    const slot = createTaskCheckboxSlot(view, { checked: false, from: 2, to: 5 }, "test-slot");
+
+    expect(updateTaskCheckboxSlot(slot, view, { checked: true, from: 2, to: 5 }, "other-slot")).toBe(false);
+
+    view.destroy();
+  });
+
+  it("rejects a slot that no longer holds exactly one child", () => {
+    const view = createView("- [ ] task");
+    const slot = createTaskCheckboxSlot(view, { checked: false, from: 2, to: 5 }, "test-slot");
+    slot.appendChild(document.createElement("span"));
+
+    expect(updateTaskCheckboxSlot(slot, view, { checked: true, from: 2, to: 5 }, "test-slot")).toBe(false);
+
+    view.destroy();
+  });
+
+  it("rejects a slot whose only child is not a checkbox input", () => {
+    const view = createView("- [ ] task");
+    const impostor = document.createElement("span");
+    impostor.className = "test-slot";
+    impostor.appendChild(document.createElement("span"));
+
+    expect(updateTaskCheckboxSlot(impostor, view, { checked: true, from: 2, to: 5 }, "test-slot")).toBe(false);
+
+    view.destroy();
+  });
+
+  it("rejects a checkbox input the kit did not create", () => {
+    const view = createView("- [ ] task");
+    const impostor = document.createElement("span");
+    impostor.className = "test-slot";
+    const foreignInput = document.createElement("input");
+    foreignInput.type = "checkbox";
+    impostor.appendChild(foreignInput);
+
+    expect(updateTaskCheckboxSlot(impostor, view, { checked: true, from: 2, to: 5 }, "test-slot")).toBe(false);
 
     view.destroy();
   });

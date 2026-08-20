@@ -4,7 +4,7 @@ import type { MboxActiveLineNumbers } from "../../editor/focused-line.js";
 import { createContentMarkSpec, type MboxDecorationSpec, type MboxPlugin, type MboxThemeSpec } from "../../editor/plugin.js";
 import type { MboxDocument } from "./types.js";
 import { getMboxDocumentFromState } from "./parser-cache.js";
-import { createTaskCheckboxInput, updateTaskCheckboxInput } from "../task-checkbox-kit.js";
+import { createTaskCheckboxSlot, updateTaskCheckboxSlot } from "../task-checkbox-kit.js";
 
 const taskListIndentClassName = "mbox-task-list-indent";
 const taskListContentClassName = "mbox-task-list-content";
@@ -38,27 +38,20 @@ export class TaskListCheckboxWidget extends WidgetType {
   }
 
   updateDOM(dom: HTMLElement, view: EditorView): boolean {
-    if (dom.className !== taskListCheckboxSlotClassName || dom.childElementCount !== 1) {
-      return false;
-    }
-    const input = dom.firstElementChild;
-    return input instanceof HTMLInputElement && input.type === "checkbox"
-      ? updateTaskCheckboxInput(input, view, {
-          checked: this.checked,
-          className: this.className,
-          from: this.from,
-          to: this.to,
-        })
-      : false;
+    return updateTaskCheckboxSlot(
+      dom,
+      view,
+      { checked: this.checked, className: this.className, from: this.from, to: this.to },
+      taskListCheckboxSlotClassName,
+    );
   }
 
   toDOM(view: EditorView): HTMLElement {
-    const slot = document.createElement("span");
-    slot.className = taskListCheckboxSlotClassName;
-    slot.appendChild(
-      createTaskCheckboxInput(view, { checked: this.checked, className: this.className, from: this.from, to: this.to }),
+    return createTaskCheckboxSlot(
+      view,
+      { checked: this.checked, className: this.className, from: this.from, to: this.to },
+      taskListCheckboxSlotClassName,
     );
-    return slot;
   }
 
   ignoreEvent(): boolean {

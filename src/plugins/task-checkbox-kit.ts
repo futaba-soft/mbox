@@ -44,11 +44,47 @@ export function updateTaskCheckboxInput(
 }
 
 /**
+ * The wrapper element every task-checkbox widget renders: a span carrying the
+ * caller's layout class with the interactive checkbox input as its only
+ * child. The caller's WidgetType keeps its own identity (constructor, `eq`,
+ * `ignoreEvent`) and delegates its `toDOM` here.
+ */
+export function createTaskCheckboxSlot(
+  view: EditorView,
+  options: TaskCheckboxKitOptions,
+  slotClassName: string,
+): HTMLElement {
+  const slot = document.createElement("span");
+  slot.className = slotClassName;
+  slot.appendChild(createTaskCheckboxInput(view, options));
+  return slot;
+}
+
+/**
+ * Rebind a slot produced by {@link createTaskCheckboxSlot} to its current
+ * decoration data, for the caller's `updateDOM`. Returns false when `dom` is
+ * not such a slot (wrong class, extra children, or an input this kit did not
+ * create), telling CodeMirror to rebuild instead.
+ */
+export function updateTaskCheckboxSlot(
+  dom: HTMLElement,
+  view: EditorView,
+  options: TaskCheckboxKitOptions,
+  slotClassName: string,
+): boolean {
+  if (dom.className !== slotClassName || dom.childElementCount !== 1) {
+    return false;
+  }
+  const input = dom.firstElementChild;
+  return input instanceof HTMLInputElement && input.type === "checkbox"
+    ? updateTaskCheckboxInput(input, view, options)
+    : false;
+}
+
+/**
  * The interactive `<input type="checkbox">` every task-list checkbox widget
  * renders: reflects `checked`, and a click dispatches the `[ ]` <-> `[x]`
- * text edit directly (mbox and GFM's identical toggle behavior). The
- * surrounding wrapper element (and whether it carries its own class) is the
- * caller's own layout, not this function's concern.
+ * text edit directly (mbox and GFM's identical toggle behavior).
  */
 export function createTaskCheckboxInput(view: EditorView, options: TaskCheckboxKitOptions): HTMLInputElement {
   const input = document.createElement("input");

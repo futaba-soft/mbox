@@ -3,7 +3,7 @@ import { WidgetType, type EditorView } from "@codemirror/view";
 import { type MboxDecorationSpec, type MboxPlugin, type MboxThemeSpec } from "../../editor/plugin.js";
 import type { GfmDocument } from "./parser.js";
 import { getGfmDocumentFromState } from "./parser-cache.js";
-import { createTaskCheckboxInput, updateTaskCheckboxInput } from "../task-checkbox-kit.js";
+import { createTaskCheckboxSlot, updateTaskCheckboxSlot } from "../task-checkbox-kit.js";
 
 // Bullet lists (with GFM task-list checkboxes). Nesting is preserved by the raw
 // leading indentation, which is real document text and stays in the layout; the
@@ -67,25 +67,14 @@ export class GfmTaskCheckboxWidget extends WidgetType {
   }
 
   toDOM(view: EditorView): HTMLElement {
-    // An INTERACTIVE checkbox: CodeMirror passes the EditorView to `toDOM`, so a
-    // click can dispatch the `[ ]` <-> `[x]` text edit directly (mirroring the mbox
-    // task-list widget). The slot is COMPACT (2ch, themed below) like the mbox
-    // notation's — reserving the whole raw `- [ ] ` width would leave a gaping
-    // hole between the box and the text.
-    const span = document.createElement("span");
-    span.className = gfmTaskCheckboxClassName;
-    span.appendChild(createTaskCheckboxInput(view, { checked: this.checked, from: this.from, to: this.to }));
-    return span;
+    // The slot is COMPACT (2ch, themed below) like the mbox notation's —
+    // reserving the whole raw `- [ ] ` width would leave a gaping hole between
+    // the box and the text.
+    return createTaskCheckboxSlot(view, { checked: this.checked, from: this.from, to: this.to }, gfmTaskCheckboxClassName);
   }
 
   updateDOM(dom: HTMLElement, view: EditorView): boolean {
-    if (dom.className !== gfmTaskCheckboxClassName || dom.childElementCount !== 1) {
-      return false;
-    }
-    const input = dom.firstElementChild;
-    return input instanceof HTMLInputElement && input.type === "checkbox"
-      ? updateTaskCheckboxInput(input, view, { checked: this.checked, from: this.from, to: this.to })
-      : false;
+    return updateTaskCheckboxSlot(dom, view, { checked: this.checked, from: this.from, to: this.to }, gfmTaskCheckboxClassName);
   }
 
   ignoreEvent(): boolean {
