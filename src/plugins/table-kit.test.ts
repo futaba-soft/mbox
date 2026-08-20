@@ -203,6 +203,13 @@ describe("table-kit caller boundary", () => {
     assert(rows());
   });
 
+  it("measures widths with the CJK-aware displayWidth by default", () => {
+    const rows: TableKitRow[] = [
+      { line: 1, from: 0, to: 5, cells: [{ from: 1, to: 4, content: { from: 2, to: 3 }, value: "あ" }] },
+    ];
+    expect(columnWidth(createTableSpecs(rows, new Set(), classNames).filter(isCell)[0])).toBe(2);
+  });
+
   it("composes projection and virtual layout without coupling them, deriving the column count", () => {
     const rows: TableKitRow[] = [
       { line: 1, from: 0, to: 8, cells: [

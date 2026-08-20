@@ -16,7 +16,7 @@ import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
 import { gfmImageClassNames, gfmImageInternalClassNames, gfmImagePreviewEnabled } from "./image.js";
 import type { GfmDocument, GfmTable } from "./parser.js";
 import { getGfmDocumentFromState } from "./parser-cache.js";
-import { createTableSpecs, displayWidth, type TableKitClassNames, type TableKitRow } from "../table-kit.js";
+import { createTableSpecs, type TableKitClassNames, type TableKitRow } from "../table-kit.js";
 
 export const gfmTableRenderedClassName = "mbox-gfm-table-rendered";
 export const gfmTableRawCellClassName = "mbox-gfm-table-raw-cell";
@@ -149,7 +149,6 @@ function createSpecsForTable(table: GfmTable, activeLines: ReadonlySet<number>, 
   // sliced, short rows virtual-filled), so the kit's derived aria-colcount is
   // already the header's logical column count.
   return createTableSpecs(toKitRows(table, activeLines, imageMinimumColumnWidth), activeLines, kitClassNames, {
-    measureWidth: displayWidth,
     semantics: { tableId: `gfm-table-${table.from}` },
   });
 }

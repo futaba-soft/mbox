@@ -108,8 +108,8 @@ export interface TableKitOptions {
   /**
    * Column width measurement, given the projected display text. The supplied
    * string may include leading or trailing whitespace; `displayValue` is
-   * intentionally not trimmed. Defaults to character count; Hatena injects a
-   * CJK-aware measure instead. Whatever
+   * intentionally not trimmed. Defaults to {@link displayWidth}'s CJK-aware
+   * approximation, which every shipped notation uses. Whatever
    * it returns is rendered back as a `ch`-unit column width (see
    * `createCellSpec` below), so the default is only visually correct under a
    * monospace (or other uniform `ch`-grid) font -- a caller rendering table
@@ -140,7 +140,7 @@ export function createTableSpecs(
   classNames: TableKitClassNames,
   options: TableKitOptions = {},
 ): MboxDecorationSpec[] {
-  const measureWidth = options.measureWidth ?? ((value: string) => value.length);
+  const measureWidth = options.measureWidth ?? displayWidth;
   const semantics = rows.some((row) => activeLines.has(row.line)) ? undefined : options.semantics;
   const semanticRows = semantics ? rows.filter((row) => !row.presentationOnly) : [];
   return [

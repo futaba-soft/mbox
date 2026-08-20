@@ -19,7 +19,7 @@
 import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
 import type { HatenaDocument, HatenaTable, HatenaTableRow } from "./parser.js";
 import { hatenaDecorationProvider } from "./shared.js";
-import { createTableSpecs, displayWidth, type TableKitCell, type TableKitClassNames, type TableKitRow } from "../table-kit.js";
+import { createTableSpecs, type TableKitCell, type TableKitClassNames, type TableKitRow } from "../table-kit.js";
 
 export const hatenaTableRenderedClassName = "mbox-hatena-table-rendered";
 export const hatenaTableRawCellClassName = "mbox-hatena-table-raw-cell";
@@ -72,7 +72,6 @@ function createSpecsForTable(table: HatenaTable, activeLines: ReadonlySet<number
   const { rows, headerCells } = toKitRows(table);
   return [
     ...createTableSpecs(rows, activeLines, kitClassNames, {
-      measureWidth: displayWidth,
       // Header cells trim to their `*` marker, not to the content start, so
       // the kit's padding hide is replaced by the marker-aware hides below.
       hideCellPadding: false,

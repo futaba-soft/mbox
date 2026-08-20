@@ -18,7 +18,7 @@ import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
 import type { MboxActiveLineNumbers } from "../../editor/focused-line.js";
 import type { MboxDocument, MboxTableBlock } from "./types.js";
 import { getMboxDocumentFromState } from "./parser-cache.js";
-import { createTableSpecs as createKitTableSpecs, displayWidth, type TableKitClassNames, type TableKitRow } from "../table-kit.js";
+import { createTableSpecs as createKitTableSpecs, type TableKitClassNames, type TableKitRow } from "../table-kit.js";
 
 export const tableRenderedClassName = "mbox-table-rendered";
 export const tableRawCellClassName = "mbox-table-raw-cell";
@@ -99,7 +99,6 @@ export function tablePlugin(): MboxPlugin {
 
 function createTableSpecsForBlock(block: MboxTableBlock, activeLines: MboxActiveLineNumbers): MboxDecorationSpec[] {
   return createKitTableSpecs(toKitRows(block), activeLines, kitClassNames, {
-    measureWidth: displayWidth,
     semantics: { tableId: `mbox-table-${block.from}` },
   });
 }
