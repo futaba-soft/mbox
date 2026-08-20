@@ -36,6 +36,29 @@ describe("createCodeBlockKitLanguageLoader's extension", () => {
     view.destroy();
   });
 
+  it("still notifies the remaining views, and settles, when one view's dispatch throws", async () => {
+    const loader = createCodeBlockKitLanguageLoader(() => ["python"]);
+    const parent = document.createElement("div");
+    const first = new EditorView({
+      parent,
+      state: EditorState.create({ doc: "```python\nx = 1\n```", extensions: [loader.extension] }),
+    });
+    const second = new EditorView({
+      parent,
+      state: EditorState.create({ doc: "```python\nx = 1\n```", extensions: [loader.extension] }),
+    });
+    vi.spyOn(first, "dispatch").mockImplementation(() => {
+      throw new Error("broken update listener");
+    });
+    const secondDispatch = vi.spyOn(second, "dispatch");
+
+    await expect(loader.ensureLanguageLoaded("python")).resolves.toBeUndefined();
+
+    expect(secondDispatch).toHaveBeenCalled();
+    first.destroy();
+    second.destroy();
+  });
+
   it("stops dispatching to a destroyed view", async () => {
     const loader = createCodeBlockKitLanguageLoader(() => ["python"]);
     const parent = document.createElement("div");

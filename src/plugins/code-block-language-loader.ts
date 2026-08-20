@@ -45,7 +45,8 @@ export interface CodeBlockKitLanguageLoader {
    * loading, loaded, or has already failed (failed loads are not retried
    * within this loader's lifetime). Resolves once settled, or immediately if
    * there's nothing to load -- safe to call redundantly, and safe to await
-   * in tests. */
+   * in tests. Never rejects: a load failure is reported through
+   * `onLoadError`, and a throwing reporter or view dispatch is contained. */
   ensureLanguageLoaded(infoValue: string): Promise<void>;
   /** Wire this into a plugin's `extensions`: drives background loading for
    * every code block info string `getCodeBlockInfoValues` finds in the
@@ -160,12 +161,23 @@ export function createCodeBlockKitLanguageLoader(
       (language) => {
         loads.set(key, { status: "loaded", language });
         for (const view of liveViews) {
-          view.dispatch({});
+          try {
+            view.dispatch({});
+          } catch {
+            // One view's dispatch failure (e.g. a broken update listener)
+            // must not keep the remaining views from hearing about the
+            // loaded language, nor break this promise's settle contract.
+          }
         }
       },
       (error) => {
         loads.set(key, { status: "failed", error });
-        options.onLoadError?.(languageId, error);
+        try {
+          options.onLoadError?.(languageId, error);
+        } catch {
+          // Same contract as the core's onDecorationError: a broken
+          // reporter cannot reject the promise the caller fired and forgot.
+        }
       },
     );
   }

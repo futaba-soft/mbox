@@ -142,6 +142,18 @@ describe("createCodeBlockKitLanguageLoader", () => {
     expect(onLoadError).toHaveBeenCalledWith("ruby", loadError);
   });
 
+  it("settles instead of rejecting when onLoadError itself throws", async () => {
+    vi.spyOn(LanguageDescription.prototype, "load").mockRejectedValueOnce(new Error("network down"));
+    const loader = createCodeBlockKitLanguageLoader(noInfoValues, {
+      onLoadError: () => {
+        throw new Error("broken reporter");
+      },
+    });
+
+    await expect(loader.ensureLanguageLoaded("ruby")).resolves.toBeUndefined();
+    expect(loader.getLanguage("ruby")).toBeNull();
+  });
+
   it("does not retry a failed load on a later call", async () => {
     const loadSpy = vi.spyOn(LanguageDescription.prototype, "load").mockRejectedValueOnce(new Error("network down"));
     const loader = createCodeBlockKitLanguageLoader(noInfoValues);
