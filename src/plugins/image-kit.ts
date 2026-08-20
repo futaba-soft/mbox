@@ -43,6 +43,12 @@ function imageClassNameSuffix(image: ImageKitImage): string {
   return image.className ? ` ${image.className}` : "";
 }
 
+// By value, not by object identity: a caller passing a fresh class-name
+// literal per decoration pass must not force a DOM rebuild on every update.
+function sameClassNames(a: ImageKitClassNames, b: ImageKitClassNames): boolean {
+  return a.image === b.image && a.token === b.token && a.preview === b.preview && a.element === b.element;
+}
+
 function createImageElement(src: string, alt: string, className: string): HTMLImageElement {
   const image = document.createElement("img");
   image.className = className;
@@ -106,7 +112,7 @@ export class ImageKitTokenWidget extends WidgetType {
       this.image.text === other.image.text &&
       this.image.link === other.image.link &&
       this.image.className === other.image.className &&
-      this.classNames === other.classNames
+      sameClassNames(this.classNames, other.classNames)
     );
   }
 
@@ -141,7 +147,7 @@ export class ImageKitPreviewWidget extends WidgetType {
       this.image.alt === other.image.alt &&
       this.image.link === other.image.link &&
       this.image.className === other.image.className &&
-      this.classNames === other.classNames
+      sameClassNames(this.classNames, other.classNames)
     );
   }
 
@@ -194,8 +200,8 @@ export class ImageKitMeasureWidget extends WidgetType {
       this.image.alt === other.image.alt &&
       this.image.link === other.image.link &&
       this.image.className === other.image.className &&
-      this.classNames === other.classNames &&
-      this.measureClassNames === other.measureClassNames
+      sameClassNames(this.classNames, other.classNames) &&
+      this.measureClassNames.measure === other.measureClassNames.measure
     );
   }
 

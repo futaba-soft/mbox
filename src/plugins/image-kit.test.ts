@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ImageKitMeasureWidget,
+  ImageKitPreviewWidget,
   ImageKitTokenWidget,
   createImageKitSpecs,
   imageKitTheme,
@@ -89,6 +90,30 @@ describe("ImageKit widgets", () => {
     const custom = new CustomTokenWidget({ src: "image.png" }, classNames);
 
     expect(base.eq(custom)).toBe(false);
+  });
+
+  it("treats widgets built from structurally equal class-name objects as equal", () => {
+    // A caller passing a fresh object literal per decoration pass must not
+    // force a DOM rebuild (and, for the measure, an observer reconnect) on
+    // every update: equality is by value, not by object identity.
+    const token = new ImageKitTokenWidget({ src: "image.png" }, { ...classNames });
+    const preview = new ImageKitPreviewWidget({ src: "image.png" }, { ...classNames });
+    const measure = new ImageKitMeasureWidget({ src: "image.png" }, { ...classNames }, { ...measureClassNames });
+
+    expect(token.eq(new ImageKitTokenWidget({ src: "image.png" }, { ...classNames }))).toBe(true);
+    expect(preview.eq(new ImageKitPreviewWidget({ src: "image.png" }, { ...classNames }))).toBe(true);
+    expect(measure.eq(new ImageKitMeasureWidget({ src: "image.png" }, { ...classNames }, { ...measureClassNames }))).toBe(true);
+  });
+
+  it("still distinguishes class-name objects that differ in any one field", () => {
+    const token = new ImageKitTokenWidget({ src: "image.png" }, classNames);
+    const preview = new ImageKitPreviewWidget({ src: "image.png" }, classNames);
+    const measure = new ImageKitMeasureWidget({ src: "image.png" }, classNames, measureClassNames);
+
+    expect(token.eq(new ImageKitTokenWidget({ src: "image.png" }, { ...classNames, token: "other" }))).toBe(false);
+    expect(preview.eq(new ImageKitPreviewWidget({ src: "image.png" }, { ...classNames, preview: "other" }))).toBe(false);
+    expect(measure.eq(new ImageKitMeasureWidget({ src: "image.png" }, { ...classNames, element: "other" }, measureClassNames))).toBe(false);
+    expect(measure.eq(new ImageKitMeasureWidget({ src: "image.png" }, classNames, { measure: "other" }))).toBe(false);
   });
 });
 
