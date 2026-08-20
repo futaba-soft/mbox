@@ -27,17 +27,15 @@ export function getActiveLineNumbersFromState(state: EditorState): MboxActiveLin
   return numbers;
 }
 
+/** The state must carry `pointerLeaseField` (createMboxExtension installs it). */
 export function getActiveLineNumbersFromView(view: Pick<EditorView, "state" | "hasFocus">): MboxActiveLineNumbers {
   if (!view.hasFocus) {
     return new Set();
   }
 
   const numbers = getActiveLineNumbersFromState(view.state);
-  const leases = view.state.field(pointerLeaseField, false);
-  if (leases !== undefined) {
-    for (const lineNumber of leases.values()) {
-      numbers.delete(lineNumber);
-    }
+  for (const lineNumber of view.state.field(pointerLeaseField).values()) {
+    numbers.delete(lineNumber);
   }
   return numbers;
 }

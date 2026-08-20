@@ -60,6 +60,7 @@ describe("getActiveLineNumbersFromView", () => {
     const state = EditorState.create({
       doc: "one\ntwo\nthree",
       selection: EditorSelection.range(1, 10),
+      extensions: [pointerLeaseField],
     });
 
     expect(getActiveLineNumbersFromView({ state, hasFocus: true })).toEqual(new Set([1, 2, 3]));
