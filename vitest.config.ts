@@ -34,8 +34,9 @@ export default defineConfig({
         "src/scrapbox.ts",
         "src/testing.ts",
       ],
-      // Slightly below current actuals (94/86/93/94) so a sizable untested
-      // module trips the gate without making every refactor fight the meter.
+      // Slightly below measured actuals (96/91/96/97 as of 2026-08) so a
+      // sizable untested module trips the gate without making every refactor
+      // fight the meter.
       thresholds: {
         lines: 90,
         branches: 80,

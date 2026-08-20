@@ -267,14 +267,18 @@ describe("createMboxDecorationSetSafe", () => {
     expect(safeSet.size).toBe(strictSet.size);
   });
 
-  it("contains an aggregation failure from deeply overlapping valid specs and reports it without provenance", () => {
+  it("contains an aggregation failure from deeply overlapping valid specs and reports it without provenance", { timeout: 15_000 }, () => {
     // Every spec here passes validation on its own; the failure exists only in
     // combination. CodeMirror's RangeSetBuilder recurses once per simultaneous
     // overlap, and ~10,000 identical marks overflow the call stack (measured;
-    // the threshold is engine-dependent, so this uses a wide margin). No single
-    // spec is responsible, so the report carries no spec or plugin provenance.
-    // If a future CodeMirror release makes this aggregate cleanly, the
-    // finalizer's catch is up for re-evaluation along with this test.
+    // the threshold is engine-dependent, so this uses a wide margin). The
+    // margin is free: runtime is flat from 15k to 100k marks — the cost is the
+    // build-until-overflow, not the count. The explicit timeout is for the
+    // absolute cost: the two aggregation attempts take ~2s under coverage
+    // instrumentation, which a loaded machine can push past the 5s default.
+    // No single spec is responsible, so the report carries no spec or plugin
+    // provenance. If a future CodeMirror release makes this aggregate cleanly,
+    // the finalizer's catch is up for re-evaluation along with this test.
     const state = EditorState.create({ doc: "a" });
     const onDecorationError = vi.fn();
     const specs: MboxDecorationSpec[] = Array.from({ length: 100_000 }, () => ({ type: "mark", from: 0, to: 1, className: "x" }));
