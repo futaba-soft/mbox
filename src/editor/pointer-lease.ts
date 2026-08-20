@@ -157,8 +157,11 @@ class PointerLeaseController {
   }
 
   private release(lease: ActivePointerLease): void {
-    // Object identity is the staleness check: a pending timer may hold a lease
-    // that a newer press on the same pointer id has already replaced.
+    // Identity is the generation check. Native event ordering alone cannot
+    // produce a stale call here -- every removal path cancels the lease's
+    // timer first -- but view.dispatch() below hands control to host code
+    // synchronously, and a reentrant press on the same pointer id can replace
+    // this lease while one of its callbacks is still on the stack.
     if (this.leases.get(lease.pointerId) !== lease) {
       return;
     }
