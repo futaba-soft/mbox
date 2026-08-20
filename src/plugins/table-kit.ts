@@ -72,9 +72,11 @@ export interface TableKitCell {
  * kit's own `classNames.table` — mbox/GFM use it for their header/delimiter/row
  * classes; a namespace with no such distinction can leave it unset.
  *
- * `includeInColumnWidths` (default true) excludes a row's cells from the
- * column-width measurement — mbox/GFM's delimiter row (`---|---`) sets this to
- * false since its text isn't real column content.
+ * A `presentationOnly` row — mbox/GFM's delimiter row (`---|---`) — is table
+ * STRUCTURE, not table content: one flag excludes its cells from column-width
+ * measurement, keeps it out of the logical ARIA grid, and hides it from AT
+ * (`aria-hidden`) while the table's semantics are active. A row that is real
+ * content on any of those axes is not presentation-only.
  */
 export interface TableKitRow {
   line: number;
@@ -82,8 +84,7 @@ export interface TableKitRow {
   to: number;
   cells: TableKitCell[];
   className?: string;
-  includeInColumnWidths?: boolean;
-  attributes?: Record<string, string>;
+  presentationOnly?: boolean;
 }
 
 /**
@@ -196,9 +197,8 @@ export function createTableLineSpecs(
   classNames: TableKitClassNames,
   semantics?: TableKitSemantics,
 ): MboxDecorationSpec[] {
-  const semanticRows = semantics && !rows.some((row) => activeLines.has(row.line))
-    ? rows.filter((row) => row.includeInColumnWidths !== false)
-    : [];
+  const semanticsEnabled = semantics !== undefined && !rows.some((row) => activeLines.has(row.line));
+  const semanticRows = semanticsEnabled ? rows.filter((row) => !row.presentationOnly) : [];
   const header = semantics ? semanticRows[0] : undefined;
   const rowIds = new Map(semanticRows.map((row, index) => [row, `${semantics!.tableId}-row-${index}`]));
   const bodyIds = semanticRows.filter((row) => row !== header).map((row) => rowIds.get(row)!);
@@ -206,7 +206,13 @@ export function createTableLineSpecs(
     const columnCount = Math.max(row.cells.length, 1);
     const rendered = !activeLines.has(row.line);
     const baseClassName = row.className ? `${classNames.table} ${row.className}` : classNames.table;
-    const attributes: Record<string, string> = { style: `${cellMaxWidthProperty}: ${100 / columnCount}%`, ...row.attributes };
+    const attributes: Record<string, string> = { style: `${cellMaxWidthProperty}: ${100 / columnCount}%` };
+    // While the table's ARIA is active, a presentation-only row is structure
+    // AT should skip; once any row is being edited semantics stand down and
+    // the raw source must stay exposed.
+    if (semanticsEnabled && row.presentationOnly) {
+      attributes["aria-hidden"] = "true";
+    }
     if (row === header) {
       Object.assign(attributes, {
         id: semantics!.tableId,
@@ -236,7 +242,7 @@ export function createTableLineSpecs(
 function getColumnWidths(rows: readonly TableKitRow[], measureWidth: (displayedValue: string) => number): number[] {
   const widths: number[] = [];
   for (const row of rows) {
-    if (row.includeInColumnWidths === false) {
+    if (row.presentationOnly) {
       continue;
     }
     row.cells.forEach((cell, columnIndex) => {
@@ -365,7 +371,7 @@ export function createTableCellSpecs(
   const columnWidths = getColumnWidths(rows, measureWidth);
 
   const semanticRows = semantics && !rows.some((row) => activeLines.has(row.line))
-    ? rows.filter((row) => row.includeInColumnWidths !== false)
+    ? rows.filter((row) => !row.presentationOnly)
     : [];
   const header = semantics ? semanticRows[0] : undefined;
   const semanticSet = new Set(semanticRows);
@@ -402,7 +408,7 @@ export function createTableHeaderRowSpecs(
   semantics?: TableKitSemantics,
 ): MboxDecorationSpec[] {
   if (!semantics || rows.some((row) => activeLines.has(row.line))) return [];
-  const semanticRows = rows.filter((row) => row.includeInColumnWidths !== false);
+  const semanticRows = rows.filter((row) => !row.presentationOnly);
   const header = semanticRows[0];
   if (!header) return [];
   return [{

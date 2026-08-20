@@ -60,7 +60,7 @@ function toKitRows(block: MboxTableBlock): TableKitRow[] {
     },
     {
       className: tableClassNames.delimiter,
-      includeInColumnWidths: false,
+      presentationOnly: true,
       line: block.line + 1,
       from: block.delimiter.from,
       to: block.delimiter.to,
@@ -107,11 +107,8 @@ export function tablePlugin(): MboxPlugin {
 }
 
 function createTableSpecsForBlock(block: MboxTableBlock, activeLines: MboxActiveLineNumbers): MboxDecorationSpec[] {
-  let rows = toKitRows(block);
+  const rows = toKitRows(block);
   const semantics = rows.some((row) => activeLines.has(row.line)) ? undefined : { tableId: `mbox-table-${block.from}` };
-  if (semantics) {
-    rows = rows.map((row, index) => (index === 1 ? { ...row, attributes: { "aria-hidden": "true" } } : row));
-  }
   return [
     ...createTableLineSpecs(rows, activeLines, kitClassNames, semantics),
     ...createTableHeaderRowSpecs(rows, activeLines, semantics),

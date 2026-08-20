@@ -113,7 +113,7 @@ function toKitRows(table: GfmTable, activeLines: ReadonlySet<number>, imageMinim
     { className: gfmTableClassNames.header, line: table.line, ...withAlign(table.header) },
     {
       className: gfmTableClassNames.delimiter,
-      includeInColumnWidths: false,
+      presentationOnly: true,
       line: table.line + 1,
       from: table.delimiter.from,
       to: table.delimiter.to,
@@ -154,16 +154,13 @@ function createGfmTableDiscardedTailRanges(document: GfmDocument, activeLines: R
 }
 
 function createSpecsForTable(table: GfmTable, activeLines: ReadonlySet<number>, imageMinimumColumnWidth: number): MboxDecorationSpec[] {
-  let rows = toKitRows(table, activeLines, imageMinimumColumnWidth);
+  const rows = toKitRows(table, activeLines, imageMinimumColumnWidth);
   // An idle row only ever carries header-participating cells (excess cells are
   // sliced, short rows virtual-filled), so the kit's derived aria-colcount is
   // already the header's logical column count.
   const semantics = rows.some((row) => activeLines.has(row.line))
     ? undefined
     : { tableId: `gfm-table-${table.from}` };
-  if (semantics) {
-    rows = rows.map((row, index) => (index === 1 ? { ...row, attributes: { "aria-hidden": "true" } } : row));
-  }
   return [
     ...createTableLineSpecs(rows, activeLines, kitClassNames, semantics),
     ...createTableHeaderRowSpecs(rows, activeLines, semantics),

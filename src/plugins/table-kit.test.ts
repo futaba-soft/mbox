@@ -105,7 +105,7 @@ function headerRow(): TableKitRow {
 function delimiterRow(): TableKitRow {
   return {
     className: "test-delimiter",
-    includeInColumnWidths: false,
+    presentationOnly: true,
     line: 2,
     from: 13,
     to: 25,
@@ -332,6 +332,19 @@ describe("createTableLineSpecs", () => {
     expect(styled(specs[0]).className).toBe("test-table test-header");
   });
 
+  it("marks a presentation-only row aria-hidden exactly while table semantics are active", () => {
+    const rows = () => [headerRow(), delimiterRow(), bodyRow()];
+    const idle = createTableLineSpecs(rows(), new Set(), classNames, { tableId: "t" });
+    expect(styled(idle[1]).attributes).toEqual(expect.objectContaining({ "aria-hidden": "true" }));
+
+    // Editing any row stands the whole table's ARIA down; hiding the raw
+    // delimiter text from AT then would hide real editable source.
+    const active = createTableLineSpecs(rows(), new Set([3]), classNames, { tableId: "t" });
+    expect(styled(active[1]).attributes).not.toHaveProperty("aria-hidden");
+    const noSemantics = createTableLineSpecs(rows(), new Set(), classNames);
+    expect(styled(noSemantics[1]).attributes).not.toHaveProperty("aria-hidden");
+  });
+
   it("uses the bare table class when a row has no className", () => {
     const row: TableKitRow = { line: 1, from: 0, to: 5, cells: [] };
     const specs = createTableLineSpecs([row], new Set([1]), classNames);
@@ -434,9 +447,9 @@ describe("createTableCellSpecs", () => {
     expect(columnWidth(specs[0])).toBe(0);
   });
 
-  it("excludes a row with includeInColumnWidths: false from column-width measurement", () => {
+  it("excludes a row with presentationOnly: true from column-width measurement", () => {
     const wideDelimiter: TableKitRow = {
-      includeInColumnWidths: false,
+      presentationOnly: true,
       line: 2,
       from: 13,
       to: 30,
@@ -707,7 +720,7 @@ describe("TableKitCell.minimumColumnWidth", () => {
   it("is ignored on a row excluded from the column measurement", () => {
     const rows = [
       rowWith({ value: "ab" }),
-      rowWith({ value: "--", minimumColumnWidth: 32 }, { line: 2, from: 10, to: 19, includeInColumnWidths: false }),
+      rowWith({ value: "--", minimumColumnWidth: 32 }, { line: 2, from: 10, to: 19, presentationOnly: true }),
     ];
 
     // The exclusion says the row is not real column content; its demands are
