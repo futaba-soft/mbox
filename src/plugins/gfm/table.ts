@@ -16,16 +16,7 @@ import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
 import { gfmImageClassNames, gfmImageInternalClassNames, gfmImagePreviewEnabled } from "./image.js";
 import type { GfmDocument, GfmTable } from "./parser.js";
 import { getGfmDocumentFromState } from "./parser-cache.js";
-import {
-  createTableCellSpecs,
-  createTableHeaderRowSpecs,
-  createTableLineSpecs,
-  createTablePipeHideSpecs,
-  createTableWhitespaceHideSpecs,
-  displayWidth,
-  type TableKitClassNames,
-  type TableKitRow,
-} from "../table-kit.js";
+import { createTableSpecs, displayWidth, type TableKitClassNames, type TableKitRow } from "../table-kit.js";
 
 export const gfmTableRenderedClassName = "mbox-gfm-table-rendered";
 export const gfmTableRawCellClassName = "mbox-gfm-table-raw-cell";
@@ -154,20 +145,13 @@ function createGfmTableDiscardedTailRanges(document: GfmDocument, activeLines: R
 }
 
 function createSpecsForTable(table: GfmTable, activeLines: ReadonlySet<number>, imageMinimumColumnWidth: number): MboxDecorationSpec[] {
-  const rows = toKitRows(table, activeLines, imageMinimumColumnWidth);
   // An idle row only ever carries header-participating cells (excess cells are
   // sliced, short rows virtual-filled), so the kit's derived aria-colcount is
   // already the header's logical column count.
-  const semantics = rows.some((row) => activeLines.has(row.line))
-    ? undefined
-    : { tableId: `gfm-table-${table.from}` };
-  return [
-    ...createTableLineSpecs(rows, activeLines, kitClassNames, semantics),
-    ...createTableHeaderRowSpecs(rows, activeLines, semantics),
-    ...createTableCellSpecs(rows, activeLines, kitClassNames, { measureWidth: displayWidth }, semantics),
-    ...createTableWhitespaceHideSpecs(rows, activeLines),
-    ...createTablePipeHideSpecs(rows, activeLines),
-  ];
+  return createTableSpecs(toKitRows(table, activeLines, imageMinimumColumnWidth), activeLines, kitClassNames, {
+    measureWidth: displayWidth,
+    semantics: { tableId: `gfm-table-${table.from}` },
+  });
 }
 
 // Monospace is structural here, not a style preference: the fixed `ch`-width

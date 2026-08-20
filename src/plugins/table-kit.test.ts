@@ -2,15 +2,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, extname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import {
-  createTableCellSpecs,
-  createTableHeaderRowSpecs,
-  createTableLineSpecs,
-  createTablePipeHideSpecs,
-  createTableWhitespaceHideSpecs,
-  displayWidth,
-} from "./table-kit.js";
-import type { TableKitClassNames, TableKitRow } from "./table-kit.js";
+import { createTableSpecs, displayWidth } from "./table-kit.js";
+import type { TableKitClassNames, TableKitRow, TableKitSemantics } from "./table-kit.js";
 import { createMboxDecorationSetStrict, type MboxDecorationSpec, type MboxPlugin } from "../editor/plugin.js";
 import { createTestContext } from "../editor/test-context.js";
 import { gfmTablePlugin } from "./gfm/table.js";
@@ -22,6 +15,56 @@ import { scrapboxTablePlugin } from "./scrapbox/table.js";
 // hides from replace specs; every access below is on a known non-replace spec.
 function styled(spec: MboxDecorationSpec): { className: string; attributes?: { style: string } } {
   return spec as unknown as { className: string; attributes?: { style: string } };
+}
+
+// The kit's single entry returns the full spec set. These lenses select the
+// slices the assertions below pin — line specs, the header's ARIA row element,
+// cell marks/widgets, and the two hide families — so the pre-consolidation
+// granularity survives while every spec flows through the one public seam.
+type SpecShape = { type?: string; className?: string };
+const isLine = (spec: MboxDecorationSpec): boolean => (spec as SpecShape).type === "line";
+const isReplace = (spec: MboxDecorationSpec): boolean => (spec as SpecShape).type === "replace";
+const isHeaderRowElement = (spec: MboxDecorationSpec): boolean =>
+  (spec as SpecShape).type === undefined && (spec as SpecShape).className === "";
+const isCell = (spec: MboxDecorationSpec): boolean => !isLine(spec) && !isReplace(spec) && !isHeaderRowElement(spec);
+
+function createTableLineSpecs(
+  rows: readonly TableKitRow[],
+  activeLines: ReadonlySet<number>,
+  kitClassNames: TableKitClassNames,
+  semantics?: TableKitSemantics,
+): MboxDecorationSpec[] {
+  return createTableSpecs(rows, activeLines, kitClassNames, { semantics }).filter(isLine);
+}
+
+function createTableHeaderRowSpecs(
+  rows: readonly TableKitRow[],
+  activeLines: ReadonlySet<number>,
+  semantics?: TableKitSemantics,
+): MboxDecorationSpec[] {
+  return createTableSpecs(rows, activeLines, classNames, { semantics }).filter(isHeaderRowElement);
+}
+
+function createTableCellSpecs(
+  rows: readonly TableKitRow[],
+  activeLines: ReadonlySet<number>,
+  kitClassNames: TableKitClassNames,
+  options: { measureWidth?: (displayedValue: string) => number } = {},
+  semantics?: TableKitSemantics,
+): MboxDecorationSpec[] {
+  return createTableSpecs(rows, activeLines, kitClassNames, { measureWidth: options.measureWidth, semantics }).filter(isCell);
+}
+
+function createTablePipeHideSpecs(rows: readonly TableKitRow[], activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
+  return createTableSpecs(rows, activeLines, classNames, { hideCellPadding: false }).filter(isReplace);
+}
+
+// Padding hides precede separator hides in the combined output, so the
+// padding slice is the combined replace list minus the separator tail.
+function createTableWhitespaceHideSpecs(rows: readonly TableKitRow[], activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
+  const combined = createTableSpecs(rows, activeLines, classNames).filter(isReplace);
+  const separators = createTablePipeHideSpecs(rows, activeLines);
+  return combined.slice(0, combined.length - separators.length);
 }
 
 function columnWidth(spec: MboxDecorationSpec): number {

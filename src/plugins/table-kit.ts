@@ -90,11 +90,11 @@ export interface TableKitRow {
 /**
  * The first semantic row anchors the table container and defaults to being the
  * header row; `isHeaderCell` overrides that default per cell (Hatena's
- * per-cell `*` headers).
+ * per-cell `*` headers), keyed by the cell object identity the caller built.
  */
 export interface TableKitSemantics {
   tableId: string;
-  isHeaderCell?: (row: TableKitRow, rowIndex: number, columnIndex: number) => boolean;
+  isHeaderCell?: (cell: TableKitCell, row: TableKitRow) => boolean;
 }
 
 export interface TableKitClassNames {
@@ -104,7 +104,7 @@ export interface TableKitClassNames {
   rawCell: string;
 }
 
-export interface TableKitCellOptions {
+export interface TableKitOptions {
   /**
    * Column width measurement, given the projected display text. The supplied
    * string may include leading or trailing whitespace; `displayValue` is
@@ -117,6 +117,39 @@ export interface TableKitCellOptions {
    * matches that font's actual glyph widths.
    */
   measureWidth?: (displayedValue: string) => number;
+  /** The table's ARIA grid identity; omit for a table with no semantics. */
+  semantics?: TableKitSemantics;
+  /**
+   * Hide each cell's padding around its trimmed content (the default). Hatena
+   * opts out: its header cells trim to the `*` marker rather than the content
+   * start, so it appends its own marker-aware hide specs instead.
+   */
+  hideCellPadding?: boolean;
+}
+
+/**
+ * Lower parsed table rows into the complete decoration-spec set: one line spec
+ * per row, the header's ARIA row element, one spec per cell, and the hides for
+ * cell padding and for the separators between cells. Whether ARIA semantics
+ * apply is decided here, once: editing any row of the table stands the whole
+ * table's semantics down until the caret leaves.
+ */
+export function createTableSpecs(
+  rows: readonly TableKitRow[],
+  activeLines: ReadonlySet<number>,
+  classNames: TableKitClassNames,
+  options: TableKitOptions = {},
+): MboxDecorationSpec[] {
+  const measureWidth = options.measureWidth ?? ((value: string) => value.length);
+  const semantics = rows.some((row) => activeLines.has(row.line)) ? undefined : options.semantics;
+  const semanticRows = semantics ? rows.filter((row) => !row.presentationOnly) : [];
+  return [
+    ...createLineSpecs(rows, activeLines, classNames, semanticRows, semantics),
+    ...createHeaderRowSpec(semanticRows, semantics),
+    ...createCellSpecs(rows, activeLines, classNames, measureWidth, semanticRows, semantics),
+    ...(options.hideCellPadding === false ? [] : createCellPaddingHideSpecs(rows, activeLines)),
+    ...createSeparatorHideSpecs(rows, activeLines),
+  ];
 }
 
 // Internal to the kit, not namespace-configurable: a CSS custom property is
@@ -191,15 +224,14 @@ export function displayWidth(text: string): number {
 /** One `line` decoration per row: the row's own class (if any) plus the
  * rendered-line suffix outside the active line, and a column-count CSS
  * variable for the row's overall cell-width budget. */
-export function createTableLineSpecs(
+function createLineSpecs(
   rows: readonly TableKitRow[],
   activeLines: ReadonlySet<number>,
   classNames: TableKitClassNames,
-  semantics?: TableKitSemantics,
+  semanticRows: readonly TableKitRow[],
+  semantics: TableKitSemantics | undefined,
 ): MboxDecorationSpec[] {
-  const semanticsEnabled = semantics !== undefined && !rows.some((row) => activeLines.has(row.line));
-  const semanticRows = semanticsEnabled ? rows.filter((row) => !row.presentationOnly) : [];
-  const header = semantics ? semanticRows[0] : undefined;
+  const header = semanticRows[0];
   const rowIds = new Map(semanticRows.map((row, index) => [row, `${semantics!.tableId}-row-${index}`]));
   const bodyIds = semanticRows.filter((row) => row !== header).map((row) => rowIds.get(row)!);
   return rows.map((row) => {
@@ -210,7 +242,7 @@ export function createTableLineSpecs(
     // While the table's ARIA is active, a presentation-only row is structure
     // AT should skip; once any row is being edited semantics stand down and
     // the raw source must stay exposed.
-    if (semanticsEnabled && row.presentationOnly) {
+    if (semantics && row.presentationOnly) {
       attributes["aria-hidden"] = "true";
     }
     if (row === header) {
@@ -360,23 +392,19 @@ function createRenderedCellStyle(cell: TableKitCell, columnWidth: number, semant
 
 /** One cell spec per cell: trimmed content laid out in a fixed `ch`-width
  * column, or the cell's raw span on its own active line. */
-export function createTableCellSpecs(
+function createCellSpecs(
   rows: readonly TableKitRow[],
   activeLines: ReadonlySet<number>,
   classNames: TableKitClassNames,
-  options: TableKitCellOptions = {},
-  semantics?: TableKitSemantics,
+  measureWidth: (displayedValue: string) => number,
+  semanticRows: readonly TableKitRow[],
+  semantics: TableKitSemantics | undefined,
 ): MboxDecorationSpec[] {
-  const measureWidth = options.measureWidth ?? ((value: string) => value.length);
   const columnWidths = getColumnWidths(rows, measureWidth);
-
-  const semanticRows = semantics && !rows.some((row) => activeLines.has(row.line))
-    ? rows.filter((row) => !row.presentationOnly)
-    : [];
-  const header = semantics ? semanticRows[0] : undefined;
+  const header = semanticRows[0];
   const semanticSet = new Set(semanticRows);
 
-  return rows.flatMap((row, rowIndex) => {
+  return rows.flatMap((row) => {
     const raw = activeLines.has(row.line);
     // A semantic row is distinct from a row that contributes to width
     // measurement. In particular, semantics are deliberately disabled for the
@@ -393,7 +421,7 @@ export function createTableCellSpecs(
         columnIndex + 1,
         isSemanticRow
           ? {
-              role: (semantics!.isHeaderCell?.(row, rowIndex, columnIndex) ?? row === header) ? "columnheader" : "cell",
+              role: (semantics!.isHeaderCell?.(cell, row) ?? row === header) ? "columnheader" : "cell",
               "aria-colindex": String(columnIndex + 1),
             }
           : undefined,
@@ -402,15 +430,15 @@ export function createTableCellSpecs(
   });
 }
 
-export function createTableHeaderRowSpecs(
-  rows: readonly TableKitRow[],
-  activeLines: ReadonlySet<number>,
-  semantics?: TableKitSemantics,
+/** The header line carries the table container role, so the header's own ARIA
+ * row is this separate whole-line element (display: contents keeps it out of
+ * layout); body rows get their row role on their line specs directly. */
+function createHeaderRowSpec(
+  semanticRows: readonly TableKitRow[],
+  semantics: TableKitSemantics | undefined,
 ): MboxDecorationSpec[] {
-  if (!semantics || rows.some((row) => activeLines.has(row.line))) return [];
-  const semanticRows = rows.filter((row) => !row.presentationOnly);
   const header = semanticRows[0];
-  if (!header) return [];
+  if (!semantics || !header) return [];
   return [{
     from: header.from,
     to: header.to,
@@ -420,8 +448,8 @@ export function createTableHeaderRowSpecs(
 }
 
 /** Hides the padding around each cell's trimmed content outside the active
- * line — the pipes themselves are `createTablePipeHideSpecs`'s job. */
-export function createTableWhitespaceHideSpecs(rows: readonly TableKitRow[], activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
+ * line — the separators themselves are `createSeparatorHideSpecs`'s job. */
+function createCellPaddingHideSpecs(rows: readonly TableKitRow[], activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
   return rows.flatMap((row) => {
     if (activeLines.has(row.line)) {
       return [];
@@ -433,9 +461,11 @@ export function createTableWhitespaceHideSpecs(rows: readonly TableKitRow[], act
   });
 }
 
-/** Hides the leading, inter-cell, and trailing pipe (and any padding
- * touching it) outside the active line. */
-export function createTablePipeHideSpecs(rows: readonly TableKitRow[], activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
+/** Hides the runs between and around the physical cells outside the active
+ * line: the leading prefix, each inter-cell separator, and the trailing
+ * suffix. The separator is whatever the notation's grammar uses — markdown's
+ * pipes, Scrapbox's tabs and indent — the kit only sees the gaps. */
+function createSeparatorHideSpecs(rows: readonly TableKitRow[], activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
   return rows.flatMap((row) => {
     const physicalCells = row.cells.filter((cell) => !cell.virtual);
     if (activeLines.has(row.line) || physicalCells.length === 0) {

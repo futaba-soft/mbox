@@ -1,9 +1,10 @@
-// Renders a Hatena table as an aligned grid, sharing its line/cell/pipe-hide
+// Renders a Hatena table as an aligned grid, sharing its line/cell/separator
 // mechanics with the mbox and gfm table plugins via table-kit. Unlike GFM,
 // Hatena has no delimiter row and no column alignment; header status is a
 // PER-CELL flag (a cell's trimmed text starting with `*`) rather than a row
-// concept, so it is carried as table-kit's per-cell `className`, and column
-// width uses an injected CJK-aware measure instead of raw character count.
+// concept, reported to the kit through `isHeaderCell` by cell identity (the
+// header styling class rides along per cell), and column width uses an
+// injected CJK-aware measure instead of raw character count.
 //
 // Whitespace-hiding and the header `*` marker hide stay namespace-local: a
 // header cell's left trim boundary must stop at the marker (not the content
@@ -16,17 +17,9 @@
 // grid under a monospace (or similarly uniform) font, so that one property is
 // structural and ships in this plugin's own theme.
 import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
-import type { HatenaDocument, HatenaTable, HatenaTableCell, HatenaTableRow } from "./parser.js";
+import type { HatenaDocument, HatenaTable, HatenaTableRow } from "./parser.js";
 import { hatenaDecorationProvider } from "./shared.js";
-import {
-  createTableCellSpecs,
-  createTableHeaderRowSpecs,
-  createTableLineSpecs,
-  createTablePipeHideSpecs,
-  displayWidth,
-  type TableKitClassNames,
-  type TableKitRow,
-} from "../table-kit.js";
+import { createTableSpecs, displayWidth, type TableKitCell, type TableKitClassNames, type TableKitRow } from "../table-kit.js";
 
 export const hatenaTableRenderedClassName = "mbox-hatena-table-rendered";
 export const hatenaTableRawCellClassName = "mbox-hatena-table-raw-cell";
@@ -51,28 +44,47 @@ function createHatenaTableSpecs(document: HatenaDocument, activeLines: ReadonlyS
   return document.tables.flatMap((table) => createSpecsForTable(table, activeLines));
 }
 
-function toKitRows(table: HatenaTable): TableKitRow[] {
-  return table.rows.map((row) => ({
+function toKitRows(table: HatenaTable): { rows: TableKitRow[]; headerCells: ReadonlySet<TableKitCell> } {
+  const headerCells = new Set<TableKitCell>();
+  const rows = table.rows.map((row) => ({
     className: hatenaTableClassNames.row,
     line: row.line,
     from: row.from,
     to: row.to,
-    cells: row.cells.map((cell) => ({
-      ...cell,
-      className: cell.header ? hatenaTableClassNames.headerCell : undefined,
-    })),
+    cells: row.cells.map((cell) => {
+      const kitCell: TableKitCell = {
+        from: cell.from,
+        to: cell.to,
+        content: cell.content,
+        value: cell.value,
+        className: cell.header ? hatenaTableClassNames.headerCell : undefined,
+      };
+      if (cell.header) {
+        headerCells.add(kitCell);
+      }
+      return kitCell;
+    }),
   }));
+  return { rows, headerCells };
 }
 
 function createSpecsForTable(table: HatenaTable, activeLines: ReadonlySet<number>): MboxDecorationSpec[] {
-  const rows = toKitRows(table);
+  const { rows, headerCells } = toKitRows(table);
   return [
-    ...createTableLineSpecs(rows, activeLines, kitClassNames, { tableId: `hatena-table-${table.from}`, isHeaderCell: (row, _rowIndex, columnIndex) => Boolean(row.cells[columnIndex]?.className) }),
-    ...createTableHeaderRowSpecs(rows, activeLines, { tableId: `hatena-table-${table.from}` }),
-    ...createTableCellSpecs(rows, activeLines, kitClassNames, { measureWidth: displayWidth }, { tableId: `hatena-table-${table.from}`, isHeaderCell: (row, _rowIndex, columnIndex) => Boolean(row.cells[columnIndex]?.className) }),
+    ...createTableSpecs(rows, activeLines, kitClassNames, {
+      measureWidth: displayWidth,
+      // Header cells trim to their `*` marker, not to the content start, so
+      // the kit's padding hide is replaced by the marker-aware hides below.
+      hideCellPadding: false,
+      semantics: {
+        tableId: `hatena-table-${table.from}`,
+        // Header status is the parser's per-cell `*` fact, carried by cell
+        // identity — not inferred from the styling class the cell also gets.
+        isHeaderCell: (cell) => headerCells.has(cell),
+      },
+    }),
     ...table.rows.flatMap((row) => createCellWhitespaceHideSpecs(row, activeLines.has(row.line))),
     ...table.rows.flatMap((row) => createHeaderMarkerHideSpecs(row, activeLines.has(row.line))),
-    ...createTablePipeHideSpecs(rows, activeLines),
   ];
 }
 

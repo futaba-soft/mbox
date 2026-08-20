@@ -3,17 +3,7 @@ import type { ScrapboxDocument, ScrapboxTableBlock } from "./parser.js";
 import { getScrapboxDocumentCacheEntryFromState } from "./parser-cache.js";
 import { projectScrapboxLinkDisplayValue } from "./link.js";
 import { trimmedRange } from "../trimmed-range.js";
-import {
-  createTableCellSpecs,
-  createTableHeaderRowSpecs,
-  createTableLineSpecs,
-  createTablePipeHideSpecs,
-  createTableWhitespaceHideSpecs,
-  displayWidth,
-  type TableKitCell,
-  type TableKitClassNames,
-  type TableKitRow,
-} from "../table-kit.js";
+import { createTableSpecs, displayWidth, type TableKitCell, type TableKitClassNames, type TableKitRow } from "../table-kit.js";
 
 export const scrapboxTableClassName = "mbox-scrapbox-table";
 export const scrapboxTableOpenerClassName = "mbox-scrapbox-table-opener";
@@ -95,13 +85,11 @@ function createScrapboxTableSpecs(input: string, document: ScrapboxDocument, act
       specs.push({ type: "mark", from: keywordEnd, to: opener.logicalTo, className: scrapboxTableNameClassName });
     }
 
-    const rows = toKitRows(input, block);
     specs.push(
-      ...createTableLineSpecs(rows, activeLines, kitClassNames, { tableId: `scrapbox-table-${opener.from}` }),
-      ...createTableHeaderRowSpecs(rows, activeLines, { tableId: `scrapbox-table-${opener.from}` }),
-      ...createTableCellSpecs(rows, activeLines, kitClassNames, { measureWidth: displayWidth }, { tableId: `scrapbox-table-${opener.from}` }),
-      ...createTableWhitespaceHideSpecs(rows, activeLines),
-      ...createTablePipeHideSpecs(rows, activeLines),
+      ...createTableSpecs(toKitRows(input, block), activeLines, kitClassNames, {
+        measureWidth: displayWidth,
+        semantics: { tableId: `scrapbox-table-${opener.from}` },
+      }),
     );
 
     return specs;

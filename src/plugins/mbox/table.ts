@@ -18,16 +18,7 @@ import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
 import type { MboxActiveLineNumbers } from "../../editor/focused-line.js";
 import type { MboxDocument, MboxTableBlock } from "./types.js";
 import { getMboxDocumentFromState } from "./parser-cache.js";
-import {
-  createTableCellSpecs,
-  createTableHeaderRowSpecs,
-  createTableLineSpecs,
-  createTablePipeHideSpecs,
-  createTableWhitespaceHideSpecs,
-  displayWidth,
-  type TableKitClassNames,
-  type TableKitRow,
-} from "../table-kit.js";
+import { createTableSpecs as createKitTableSpecs, displayWidth, type TableKitClassNames, type TableKitRow } from "../table-kit.js";
 
 export const tableRenderedClassName = "mbox-table-rendered";
 export const tableRawCellClassName = "mbox-table-raw-cell";
@@ -107,13 +98,8 @@ export function tablePlugin(): MboxPlugin {
 }
 
 function createTableSpecsForBlock(block: MboxTableBlock, activeLines: MboxActiveLineNumbers): MboxDecorationSpec[] {
-  const rows = toKitRows(block);
-  const semantics = rows.some((row) => activeLines.has(row.line)) ? undefined : { tableId: `mbox-table-${block.from}` };
-  return [
-    ...createTableLineSpecs(rows, activeLines, kitClassNames, semantics),
-    ...createTableHeaderRowSpecs(rows, activeLines, semantics),
-    ...createTableCellSpecs(rows, activeLines, kitClassNames, { measureWidth: displayWidth }, semantics),
-    ...createTableWhitespaceHideSpecs(rows, activeLines),
-    ...createTablePipeHideSpecs(rows, activeLines),
-  ];
+  return createKitTableSpecs(toKitRows(block), activeLines, kitClassNames, {
+    measureWidth: displayWidth,
+    semantics: { tableId: `mbox-table-${block.from}` },
+  });
 }
