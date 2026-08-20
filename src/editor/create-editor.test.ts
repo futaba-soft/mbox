@@ -6,10 +6,10 @@ import { tags } from "@lezer/highlight";
 import { EditorView, keymap } from "@codemirror/view";
 import {
   createEditorState,
-  createMboxEditorState,
   defaultEditorPresentationThemeSpec,
   editorPresentationThemeSpecFor,
 } from "./create-editor.js";
+import { createMboxEditorState } from "../index.js";
 
 describe("createEditorState", () => {
   it("returns an EditorState with the given initial document", () => {

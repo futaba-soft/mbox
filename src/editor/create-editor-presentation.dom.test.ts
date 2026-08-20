@@ -15,7 +15,7 @@
 
 import { describe, expect, it } from "vitest";
 import { pageLinkClassName } from "../plugins/mbox/page-link.js";
-import { createMboxEditor } from "./create-editor.js";
+import { createMboxEditor } from "../index.js";
 
 describe("createMboxEditor presentation", () => {
   it("can disable all bundled presentation themes", () => {

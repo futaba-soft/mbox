@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { codeBlockHighlightClassNames } from "../plugins/mbox/code-block.js";
-import { createMboxEditor } from "./create-editor.js";
+import { createMboxEditor } from "../index.js";
 
 describe("createMboxEditor code token presentation", () => {
   it("renders highlighted tokens and injects their overridable colour rules", () => {

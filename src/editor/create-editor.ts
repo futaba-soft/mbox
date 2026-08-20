@@ -3,7 +3,8 @@
 // and EditorView. Structural theme rules (what prevents real breakage) are
 // separated from the opt-in presentation themes (what merely looks good), and
 // the shared createNotationEditorState keeps the four notation entry points
-// from re-implementing the same assembly.
+// from re-implementing the same assembly. No notation is special here: every
+// notation, mbox's own included, assembles itself in its entry file.
 
 import { EditorState, type EditorStateConfig, type Extension } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
@@ -19,8 +20,6 @@ import {
 } from "@codemirror/view";
 import type { MboxThemeSpec } from "./plugin.js";
 import { createMboxExtension, type MboxDecorationError, type MboxPlugin } from "./plugin.js";
-import { mboxPlugins, type MboxPluginOptions } from "../plugins/mbox/default.js";
-import { mboxDefaultPresentationTheme } from "../themes/default-presentation.js";
 
 export interface CreateEditorStateOptions {
   /** Highlights the focused line's background and, when a host adds a gutter,
@@ -53,32 +52,11 @@ export interface MboxEditorPresentationOptions {
 
 export type MboxEditorPresentation = false | MboxEditorPresentationOptions;
 
-export interface SharedMboxEditorOptions {
-  /** Highlights the focused line's background and, when a host adds a gutter,
-   * its gutter entry. Off by default. */
-  activeLine?: boolean;
-  /** Accessible name for the editable textbox. Defaults to `Text editor`. */
-  ariaLabel?: string;
-  doc?: string;
-  selection?: EditorStateConfig["selection"];
+export interface SharedMboxEditorOptions extends CreateEditorStateOptions {
   extraPlugins?: MboxPlugin[];
-  extensions?: Extension[];
   onDecorationError?: (error: MboxDecorationError) => void;
   presentation?: MboxEditorPresentation;
-  /** Read-only viewer mode: rejects edits (`EditorState.readOnly`) AND drops
-   * `contenteditable` (`EditorView.editable` off), so the editor never takes
-   * focus and every line always shows its rendered form -- raw syntax never
-   * appears. Text stays selectable and copyable. `EditorState.readOnly`
-   * alone is NOT this: the editor would still take focus on click and reveal
-   * the focused line's raw syntax. Off by default. */
-  readOnly?: boolean;
 }
-
-export type CreateMboxEditorStateOptions = SharedMboxEditorOptions & MboxPluginOptions;
-
-export type CreateMboxEditorOptions = CreateMboxEditorStateOptions & {
-  parent: HTMLElement;
-};
 
 export function createEditorState(options: CreateEditorStateOptions = {}): EditorState {
   const { activeLine = false, ariaLabel, doc = "", extensions = [], readOnly = false, selection } = options;
@@ -109,47 +87,25 @@ export function createEditorView(options: CreateEditorViewOptions): EditorView {
 
 /**
  * Shared assembly behind every namespace's own `createXxxEditorState`
- * (see {@link createMboxEditorState}, and `createGfmEditorState` /
- * `createHatenaEditorState` / `createScrapboxEditorState` in their own
- * namespace entry files): only the plugin bundle and the notation's own
- * optional presentation theme differ between namespaces, so those are the
- * only two things each caller supplies.
+ * (`createMboxEditorState` / `createGfmEditorState` / `createHatenaEditorState`
+ * / `createScrapboxEditorState`, each in its own namespace entry file): only
+ * the plugin bundle and the notation's own optional presentation theme differ
+ * between namespaces, so those are the only two things each caller supplies.
  */
 export function createNotationEditorState(
   options: SharedMboxEditorOptions,
   plugins: MboxPlugin[],
   notationPresentationTheme: () => Extension,
 ): EditorState {
-  const { activeLine, ariaLabel, doc, selection, extraPlugins = [], extensions = [], onDecorationError, presentation, readOnly } = options;
-  const allPlugins = [...plugins, ...extraPlugins];
-  const presentationExtensions = presentationExtensionsFor(presentation, notationPresentationTheme);
+  const { extraPlugins = [], extensions = [], onDecorationError, presentation, ...base } = options;
 
   return createEditorState({
-    activeLine,
-    ariaLabel,
-    doc,
-    readOnly,
-    selection,
+    ...base,
     extensions: [
-      createMboxExtension({
-        plugins: allPlugins,
-        onDecorationError,
-      }),
-      ...presentationExtensions,
+      createMboxExtension({ plugins: [...plugins, ...extraPlugins], onDecorationError }),
+      ...presentationExtensionsFor(presentation, notationPresentationTheme),
       ...extensions,
     ],
-  });
-}
-
-export function createMboxEditorState(options: CreateMboxEditorStateOptions = {}): EditorState {
-  return createNotationEditorState(options, mboxPlugins(options), mboxDefaultPresentationTheme);
-}
-
-export function createMboxEditor(options: CreateMboxEditorOptions): EditorView {
-  const { parent, ...stateOptions } = options;
-  return createEditorView({
-    parent,
-    state: createMboxEditorState(stateOptions),
   });
 }
 

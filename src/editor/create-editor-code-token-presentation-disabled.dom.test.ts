@@ -1,7 +1,7 @@
 // Its own file because CodeMirror accumulates style modules document-wide.
 import { describe, expect, it } from "vitest";
 import { codeBlockHighlightClassNames } from "../plugins/mbox/code-block.js";
-import { createMboxEditor } from "./create-editor.js";
+import { createMboxEditor } from "../index.js";
 
 describe("createMboxEditor code token presentation disabled", () => {
   it("does not inject code token colour rules when notation presentation is disabled", () => {

@@ -6,10 +6,9 @@ import { pageLinkClassName } from "../plugins/mbox/page-link.js";
 import {
   createEditorState,
   createEditorView,
-  createMboxEditor,
-  createMboxEditorState,
   editorPresentationTheme,
 } from "./create-editor.js";
+import { createMboxEditor, createMboxEditorState } from "../index.js";
 import { createGfmEditor, createGfmEditorState } from "../gfm.js";
 import { createHatenaEditor, createHatenaEditorState } from "../hatena.js";
 import { createScrapboxEditor, createScrapboxEditorState } from "../scrapbox.js";

@@ -1,21 +1,37 @@
+import type { EditorState } from "@codemirror/state";
+import type { EditorView } from "@codemirror/view";
+import { createEditorView, createNotationEditorState, type SharedMboxEditorOptions } from "./editor/create-editor.js";
+import { mboxPlugins, type MboxPluginOptions } from "./plugins/mbox/default.js";
+import { mboxDefaultPresentationTheme } from "./themes/default-presentation.js";
+
 export {
   createEditorState,
   createEditorView,
-  createMboxEditor,
-  createMboxEditorState,
   defaultEditorPresentationThemeSpec,
   editorPresentationTheme,
 } from "./editor/create-editor.js";
 export type {
   CreateEditorStateOptions,
   CreateEditorViewOptions,
-  CreateMboxEditorOptions,
-  CreateMboxEditorStateOptions,
   EditorPresentationThemeOptions,
   MboxEditorPresentation,
   MboxEditorPresentationOptions,
   SharedMboxEditorOptions,
 } from "./editor/create-editor.js";
+
+export type CreateMboxEditorStateOptions = SharedMboxEditorOptions & MboxPluginOptions;
+export type CreateMboxEditorOptions = CreateMboxEditorStateOptions & { parent: HTMLElement };
+
+/** mbox-notation editor-state shortcut. mbox-specific plugin options are
+ * visible directly. */
+export function createMboxEditorState(options: CreateMboxEditorStateOptions = {}): EditorState {
+  return createNotationEditorState(options, mboxPlugins(options), mboxDefaultPresentationTheme);
+}
+
+export function createMboxEditor(options: CreateMboxEditorOptions): EditorView {
+  const { parent, ...stateOptions } = options;
+  return createEditorView({ parent, state: createMboxEditorState(stateOptions) });
+}
 export type { MboxActiveLineNumbers } from "./editor/focused-line.js";
 export {
   createContentMarkSpec,
