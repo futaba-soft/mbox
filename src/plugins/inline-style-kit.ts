@@ -29,14 +29,8 @@ export interface InlineStyleKitSpan {
  * hides only the markers, gating `hideMarkers` on a multi-line "any touched
  * line is active" check. Neither policy lives in this kit.
  *
- * This assumes `span.content` is never empty: CodeMirror's mark decoration
- * throws for a from===to range (table-kit hit exactly this for an empty table
- * cell and had to special-case it with a widget). Verified this can't happen
- * here -- mbox's own parser rejects a delimiter pair with nothing between
- * (`parseDelimitedInlineStyleAt`/`parseInlineCodeAt` both return null), and
- * GFM's mdast/micromark adapter never emits an empty emphasis/strong/
- * inlineCode node for the same CommonMark reason. No defensive check added
- * here since the scenario is confirmed unreachable, not just unlikely.
+ * Callers guarantee a non-empty content range; this kit intentionally assigns
+ * no rendering semantics to empty inline-style spans.
  */
 export function createInlineStyleKitSpecs(span: InlineStyleKitSpan, hideMarkers: boolean): MboxDecorationSpec[] {
   const specs: MboxDecorationSpec[] = [createContentMarkSpec(span.content.from, span.content.to, span.className, span.tagName)];
