@@ -84,6 +84,26 @@ function getCacheKey(description: LanguageDescription): string {
   return description.name.toLowerCase();
 }
 
+/**
+ * The one resolution rule both the `languages` option and the runtime lookup
+ * share: names and aliases first, then filenames, then a bare extension
+ * (`py`, `mjs`) -- the option's documented "names/aliases/extensions". A test
+ * holds the registry to "no extension is also someone else's name/alias", so
+ * the ordering cannot silently repurpose a token.
+ */
+function matchLanguageDescription(
+  pool: readonly LanguageDescription[],
+  languageId: string,
+  fileName: string,
+): LanguageDescription | null {
+  return (
+    LanguageDescription.matchLanguageName(pool, languageId, false) ??
+    LanguageDescription.matchFilename(pool, fileName) ??
+    pool.find((description) => description.extensions.includes(languageId)) ??
+    null
+  );
+}
+
 function createAllowedDescriptions(languageIds: readonly string[] | undefined): LanguageDescription[] {
   if (!languageIds) {
     return [...codeMirrorLanguages];
@@ -95,9 +115,7 @@ function createAllowedDescriptions(languageIds: readonly string[] | undefined): 
     if (!token) {
       continue;
     }
-    const description =
-      LanguageDescription.matchLanguageName(codeMirrorLanguages, token, false) ??
-      LanguageDescription.matchFilename(codeMirrorLanguages, token);
+    const description = matchLanguageDescription(codeMirrorLanguages, token, token);
     if (description) {
       descriptions.set(getCacheKey(description), description);
     }
@@ -116,9 +134,7 @@ function findLanguageDescription(
   }
 
   const languageId = normalizeParsedLanguageName(token);
-  const description =
-    LanguageDescription.matchLanguageName(descriptions, languageId, false) ??
-    LanguageDescription.matchFilename(descriptions, token);
+  const description = matchLanguageDescription(descriptions, languageId, token);
 
   return description ? { languageId, description } : null;
 }

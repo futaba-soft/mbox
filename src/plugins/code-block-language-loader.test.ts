@@ -1,4 +1,5 @@
 import { LanguageDescription } from "@codemirror/language";
+import { languages as codeMirrorLanguages } from "@codemirror/language-data";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCodeBlockKitLanguageLoader } from "./code-block-language-loader.js";
 
@@ -88,6 +89,35 @@ describe("createCodeBlockKitLanguageLoader", () => {
     const loader = createCodeBlockKitLanguageLoader(noInfoValues, { languages: ["python"] });
     await loader.ensureLanguageLoaded("script.py");
     expect(loader.getLanguage("script.py")).not.toBeNull();
+  });
+
+  it.each(["py", "mjs"])("resolves the bare extension %j at runtime, as the option contract promises", async (extension) => {
+    const loader = createCodeBlockKitLanguageLoader(noInfoValues);
+    await loader.ensureLanguageLoaded(extension);
+    expect(loader.getLanguage(extension)).not.toBeNull();
+  });
+
+  it("admits a configured bare-extension entry, resolved at runtime by name", async () => {
+    const loader = createCodeBlockKitLanguageLoader(noInfoValues, { languages: ["py"] });
+    await loader.ensureLanguageLoaded("python");
+    expect(loader.getLanguage("python")).not.toBeNull();
+  });
+
+  it("keeps names and aliases authoritative: no registry extension disagrees with a name match", () => {
+    // The resolver tries names/aliases first and extensions last, so a token
+    // that is both someone's name/alias and someone else's extension would
+    // resolve by name and make the extension unreachable. This guard holds
+    // the registry to "no such disagreement exists"; if @codemirror/language-data
+    // ever adds one, this failure is the cue to decide the precedence on
+    // purpose instead of inheriting it silently.
+    for (const description of codeMirrorLanguages) {
+      for (const extension of description.extensions) {
+        const byName = LanguageDescription.matchLanguageName(codeMirrorLanguages, extension, false);
+        if (byName && !byName.extensions.includes(extension)) {
+          expect.fail(`"${extension}" is an extension of ${description.name} but a name/alias of ${byName.name}`);
+        }
+      }
+    }
   });
 
   it("treats surrounding whitespace in configured language names like an unpadded setting", async () => {
