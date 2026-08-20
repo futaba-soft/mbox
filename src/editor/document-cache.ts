@@ -23,20 +23,20 @@ export interface DocumentCache<TDocument> {
 export function createDocumentCache<TDocument>(parse: (input: string) => TDocument): DocumentCache<TDocument> {
   const entries = new WeakMap<EditorState["doc"], DocumentCacheEntry<TDocument>>();
 
-  return {
-    getEntry(state) {
-      const cached = entries.get(state.doc);
-      if (cached) {
-        return cached;
-      }
+  const getEntry = (state: EditorState): DocumentCacheEntry<TDocument> => {
+    const cached = entries.get(state.doc);
+    if (cached) {
+      return cached;
+    }
 
-      const input = state.doc.toString();
-      const entry = { input, document: parse(input) };
-      entries.set(state.doc, entry);
-      return entry;
-    },
-    get(state) {
-      return this.getEntry(state).document;
-    },
+    const input = state.doc.toString();
+    const entry = { input, document: parse(input) };
+    entries.set(state.doc, entry);
+    return entry;
+  };
+
+  return {
+    getEntry,
+    get: (state) => getEntry(state).document,
   };
 }
