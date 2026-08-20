@@ -419,15 +419,8 @@ export function sortDecorationFirewallRanges(
   return merged;
 }
 
-/** @internal Filter specs through a sorted, merged firewall range union. */
-export function filterSpecsThroughDecorationFirewallRanges(
-  specs: MboxDecorationSpec[],
-  firewallRanges: readonly MboxDecorationFirewallRange[],
-): MboxDecorationSpec[] {
-  return specs.filter((spec) => decorationSpecSurvivesFirewall(spec, firewallRanges));
-}
-
-function decorationSpecSurvivesFirewall(
+/** @internal Whether one spec survives a sorted, merged firewall range union. */
+export function decorationSpecSurvivesFirewall(
   spec: MboxDecorationSpec,
   firewallRanges: readonly MboxDecorationFirewallRange[],
 ): boolean {
@@ -536,22 +529,34 @@ function validateDecorationPosition(position: number, documentLength: number) {
 }
 
 function lowerDecorationSpec(spec: MboxDecorationSpec, state: EditorState) {
-  if (spec.type === "lineRange") {
-    return lowerLineRange(spec, state);
+  switch (spec.type) {
+    case "lineRange":
+      return lowerLineRange(spec, state);
+    case "line":
+      // Accept any offset on the line: tree-based parsers naturally hand out a
+      // node's real offset (a nested bullet sits mid-line), while CodeMirror
+      // demands the line START. Resolve the containing line here so both work.
+      return [
+        Decoration.line({ class: spec.className, attributes: spec.attributes }).range(
+          state.doc.lineAt(spec.from).from,
+        ),
+      ];
+    case "replace":
+      return [Decoration.replace(spec.widget ? { widget: spec.widget } : {}).range(spec.from, spec.to)];
+    case "widget":
+      return [Decoration.widget({ widget: spec.widget, side: spec.side ?? 1 }).range(spec.from)];
+    case undefined:
+    case "mark":
+      return [
+        Decoration.mark({
+          class: spec.className,
+          tagName: spec.tagName,
+          attributes: spec.attributes,
+          inclusiveStart: spec.inclusiveStart,
+          inclusiveEnd: spec.inclusiveEnd,
+        }).range(spec.from, spec.to),
+      ];
   }
-
-  if (spec.type === "line") {
-    // Accept any offset on the line: tree-based parsers naturally hand out a
-    // node's real offset (a nested bullet sits mid-line), while CodeMirror
-    // demands the line START. Resolve the containing line here so both work.
-    return [
-      Decoration.line({ class: spec.className, attributes: spec.attributes }).range(
-        state.doc.lineAt(spec.from).from,
-      ),
-    ];
-  }
-
-  return [createDecorationRange(spec)];
 }
 
 /**
@@ -578,25 +583,3 @@ function lowerLineRange(spec: MboxLineRangeDecorationSpec, state: EditorState) {
   return ranges;
 }
 
-function createDecorationRange(
-  spec: Exclude<MboxDecorationSpec, MboxLineRangeDecorationSpec | MboxLineDecorationSpec>,
-) {
-  if (spec.type === "replace") {
-    return Decoration.replace(spec.widget ? { widget: spec.widget } : {}).range(spec.from, spec.to);
-  }
-
-  if (spec.type === "widget") {
-    return Decoration.widget({
-      widget: spec.widget,
-      side: spec.side ?? 1,
-    }).range(spec.from);
-  }
-
-  return Decoration.mark({
-    class: spec.className,
-    tagName: spec.tagName,
-    attributes: spec.attributes,
-    inclusiveStart: spec.inclusiveStart,
-    inclusiveEnd: spec.inclusiveEnd,
-  }).range(spec.from, spec.to);
-}

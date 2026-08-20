@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  filterSpecsThroughDecorationFirewallRanges,
+  decorationSpecSurvivesFirewall,
   sortDecorationFirewallRanges,
   type MboxDecorationFirewallRange,
   type MboxDecorationSpec,
@@ -27,7 +27,7 @@ describe("decoration firewall performance", () => {
         return { ranges: sortDecorationFirewallRanges(ranges), specs };
       },
       run: ({ ranges, specs }) => {
-        expect(filterSpecsThroughDecorationFirewallRanges(specs, ranges)).toHaveLength(specs.length);
+        expect(specs.filter((spec) => decorationSpecSurvivesFirewall(spec, ranges))).toHaveLength(specs.length);
       },
     });
 

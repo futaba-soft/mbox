@@ -7,7 +7,7 @@ import {
   createMboxDecorationSetStrict,
   createMboxExtension,
   createContentMarkSpec,
-  filterSpecsThroughDecorationFirewallRanges,
+  decorationSpecSurvivesFirewall,
   sortDecorationFirewallRanges,
 } from "./plugin.js";
 import type { MboxDecorationSpec, MboxLineDecorationSpec, MboxWidgetDecorationSpec } from "./plugin.js";
@@ -66,7 +66,7 @@ describe("decoration firewall range lookup", () => {
     const blockedInSecondRange: MboxDecorationSpec = { type: "replace", from: 8, to: 9 };
 
     expect(ranges).toEqual([{ from: 2, to: 5 }, { from: 8, to: 10 }]);
-    expect(filterSpecsThroughDecorationFirewallRanges([
+    expect([
       keptAfterRanges,
       crossingLeftBoundary,
       keptWidgetAtEnd,
@@ -75,7 +75,7 @@ describe("decoration firewall range lookup", () => {
       lineRange,
       keptAtLeftBoundary,
       blockedInSecondRange,
-    ], ranges)).toEqual([
+    ].filter((spec) => decorationSpecSurvivesFirewall(spec, ranges))).toEqual([
       keptAfterRanges,
       keptWidgetAtEnd,
       line,
