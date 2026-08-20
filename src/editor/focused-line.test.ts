@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EditorSelection, EditorState } from "@codemirror/state";
-import {
-  clearPointerLease,
-  getActiveLineNumbersFromState,
-  getActiveLineNumbersFromView,
-  pointerLeaseField,
-  setPointerLease,
-} from "./focused-line.js";
+import { getActiveLineNumbersFromState, getActiveLineNumbersFromView } from "./focused-line.js";
+import { clearPointerLease, pointerLeaseField, setPointerLease } from "./pointer-lease.js";
 
 describe("getActiveLineNumbersFromState", () => {
   it("gets the cursor line for an empty selection", () => {

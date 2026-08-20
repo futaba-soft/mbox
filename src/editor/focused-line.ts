@@ -1,33 +1,13 @@
-import { StateEffect, StateField, type EditorState } from "@codemirror/state";
+import type { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
+import { pointerLeaseField } from "./pointer-lease.js";
+
+// The active-line model: which lines show their raw syntax. A line is active
+// while the focused editor's selection touches it, minus any line a pointer
+// lease is holding rendered (see pointer-lease.ts). A blurred editor has no
+// active lines -- every line shows its rendered form.
 
 export type MboxActiveLineNumbers = Set<number>;
-
-export interface PointerLease {
-  pointerId: number;
-  lineNumber: number;
-}
-
-export const setPointerLease = StateEffect.define<PointerLease>();
-export const clearPointerLease = StateEffect.define<number>();
-
-export const pointerLeaseField = StateField.define<ReadonlyMap<number, number>>({
-  create: () => new Map(),
-  update(value, transaction) {
-    let next = value;
-    for (const effect of transaction.effects) {
-      if (effect.is(setPointerLease)) {
-        next = new Map(next).set(effect.value.pointerId, effect.value.lineNumber);
-      }
-      if (effect.is(clearPointerLease) && next.has(effect.value)) {
-        const remaining = new Map(next);
-        remaining.delete(effect.value);
-        next = remaining;
-      }
-    }
-    return next;
-  },
-});
 
 export function getActiveLineNumbersFromState(state: EditorState): MboxActiveLineNumbers {
   const numbers = new Set<number>();
