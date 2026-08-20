@@ -62,6 +62,9 @@ export interface MboxWidgetDecorationSpec {
   type: "widget";
   from: number;
   widget: WidgetType;
+  /** Ordering relative to `from` and to other decorations at the same
+   * position, as in CodeMirror's `Decoration.widget`. Defaults to 1 (the
+   * after side), not CodeMirror's 0. */
   side?: number;
 }
 

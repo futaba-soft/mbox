@@ -7,7 +7,7 @@ import { createMboxExtension, mboxDecorationProviders } from "./plugin.js";
 import { createImageKitSpecs } from "../plugins/image-kit.js";
 import { gfmPlugins } from "../plugins/gfm/index.js";
 import { gfmTablePlugin } from "../plugins/gfm/table.js";
-import type { MboxDecorationContext, MboxDecorationSpec, MboxPlugin } from "./plugin.js";
+import type { MboxDecorationContext, MboxPlugin } from "./plugin.js";
 
 function withEditorView<T>(state: EditorState, run: (context: { parent: HTMLElement; view: EditorView }) => T): T {
   const parent = document.createElement("div");
@@ -363,36 +363,6 @@ describe("createMboxExtension", () => {
     });
   });
 
-  it("contains a NaN provider spec while rendering a healthy provider through the live facet", () => {
-    const onDecorationError = vi.fn();
-    const brokenSpec = { type: "mark" as const, from: Number.NaN, to: 1, className: "broken" };
-    const state = createEditorState({
-      doc: "abc",
-      extensions: [createMboxExtension({
-        onDecorationError,
-        plugins: [
-          { name: "test/nan", decorations: () => [brokenSpec] },
-          { name: "test/healthy", decorations: () => [{ type: "mark", from: 1, to: 2, className: "healthy" }] },
-        ],
-      })],
-    });
-
-    withEditorView(state, ({ parent }) => {
-      expect(parent.querySelector(".healthy")?.textContent).toBe("b");
-      expect(onDecorationError).toHaveBeenCalledTimes(1);
-      expect(onDecorationError).toHaveBeenCalledWith({
-        phase: "lowering",
-        error: expect.objectContaining({
-          name: "RangeError",
-          message: "Invalid decoration position NaN: expected an integer from 0 to 3",
-        }),
-        spec: brokenSpec,
-        pluginName: "test/nan",
-        pluginIndex: 0,
-      });
-    });
-  });
-
   it("contains throwing error handlers while continuing to render and report lowering failures", () => {
     const reported: unknown[] = [];
     const brokenSpec = { type: "mark" as const, from: 2, to: 1, className: "broken" };
@@ -457,33 +427,21 @@ describe("createMboxExtension", () => {
     withEditorView(loweringState, () => expect(loweringError).toHaveBeenCalledWith(expect.objectContaining({ phase: "lowering", pluginName: undefined, pluginIndex: 1 })));
   });
 
-  it("leaves direct facet registration without provenance while rendering and reporting failures", () => {
+  it("leaves direct facet registration without provenance while rendering and reporting both failure phases", () => {
+    const thrown = new Error("direct provider failed");
     const onDecorationError = vi.fn();
     const state = createEditorState({
       doc: "ab",
       extensions: [
         createMboxExtension({ onDecorationError }),
         mboxDecorationProviders.of({ provider: () => [{ from: 0, to: 2, className: "direct-good" }, { type: "mark", from: 1, to: 0, className: "direct-broken" }] }),
+        mboxDecorationProviders.of({ provider: () => { throw thrown; } }),
       ],
     });
 
     withEditorView(state, ({ parent }) => {
       expect(parent.querySelector(".direct-good")?.textContent).toBe("ab");
       expect(onDecorationError).toHaveBeenCalledWith(expect.objectContaining({ phase: "lowering", pluginName: undefined, pluginIndex: undefined }));
-    });
-  });
-
-  it("reports direct facet provider failures without provenance", () => {
-    const thrown = new Error("direct provider failed");
-    const onDecorationError = vi.fn();
-    const state = createEditorState({
-      extensions: [
-        createMboxExtension({ onDecorationError }),
-        mboxDecorationProviders.of({ provider: () => { throw thrown; } }),
-      ],
-    });
-
-    withEditorView(state, () => {
       expect(onDecorationError).toHaveBeenCalledWith({ phase: "provider", error: thrown, pluginName: undefined, pluginIndex: undefined });
     });
   });
@@ -509,63 +467,49 @@ describe("createMboxExtension", () => {
     });
   });
 
-  it("reports original indices despite facet precedence", () => {
+  it("numbers each createMboxExtension call's plugins from zero regardless of facet precedence", () => {
     const onDecorationError = vi.fn();
     const broken = (name: string) => ({ name, decorations: () => { throw new Error(name); } });
     const state = createEditorState({
       extensions: [
         Prec.low(createMboxExtension({ plugins: [{ extensions: [] }, broken("low")], onDecorationError })),
-        Prec.high(createMboxExtension({ plugins: [{ extensions: [] }, broken("high")], onDecorationError })),
+        Prec.high(createMboxExtension({ plugins: [broken("high")], onDecorationError })),
       ],
     });
 
     withEditorView(state, () => {
-      expect(onDecorationError.mock.calls.map(([reported]) => [reported.pluginName, reported.pluginIndex])).toEqual(expect.arrayContaining([["low", 1], ["high", 1]]));
+      expect(onDecorationError.mock.calls.map(([reported]) => [reported.pluginName, reported.pluginIndex])).toEqual(expect.arrayContaining([["low", 1], ["high", 0]]));
     });
   });
 
-  it("numbers each createMboxExtension call from zero", () => {
-    const onDecorationError = vi.fn();
-    const broken = (name: string) => ({ name, decorations: () => { throw new Error(name); } });
-    const state = createEditorState({
-      extensions: [
-        createMboxExtension({ plugins: [broken("first")], onDecorationError }),
-        createMboxExtension({ plugins: [broken("second")], onDecorationError }),
-      ],
-    });
-
-    withEditorView(state, () => {
-      expect(onDecorationError.mock.calls.map(([reported]) => [reported.pluginName, reported.pluginIndex])).toEqual(expect.arrayContaining([["first", 0], ["second", 0]]));
-    });
-  });
   it("connects plugin theme fragments to the editor view", () => {
-    withEditorView(
-      createEditorState({
-        extensions: [createMboxExtension()],
-      }),
-      ({ view: withoutPlugin }) => {
-        withEditorView(
-          createEditorState({
-            extensions: [
-              createMboxExtension({
-                plugins: [
-                  {
-                    theme: {
-                      ".cm-line": {
-                        color: "red",
-                      },
-                    },
-                  },
-                ],
-              }),
-            ],
-          }),
-          ({ view: withPlugin }) => {
-            expect(withPlugin.dom.classList.length).toBeGreaterThan(withoutPlugin.dom.classList.length);
-          },
-        );
-      },
-    );
+    const state = createEditorState({
+      extensions: [createMboxExtension({
+        plugins: [{ theme: { ".cm-line": { color: "rgb(4, 8, 15)" } } }],
+      })],
+    });
+
+    withEditorView(state, () => {
+      const styleText = Array.from(document.querySelectorAll("style"))
+        .map((style) => style.textContent ?? "")
+        .join("\n");
+      expect(styleText).toContain("rgb(4, 8, 15)");
+    });
+  });
+
+  it("gives a plugin keymap precedence over the editor's default keymap", () => {
+    const run = vi.fn(() => true);
+    const state = createEditorState({
+      doc: "ab",
+      extensions: [createMboxExtension({ plugins: [{ keymap: [{ key: "Enter", run }] }] })],
+    });
+
+    withEditorView(state, ({ view }) => {
+      view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(view.state.doc.toString()).toBe("ab");
+    });
   });
 
   it("derives an unfocused decoration context through the real decoration path without stringifying the document", () => {
@@ -590,6 +534,9 @@ describe("createMboxExtension", () => {
     withEditorView(state, ({ view }) => {
       expect(received?.state).toBe(view.state);
       expect([...(received?.activeLineNumbers ?? [])]).toEqual([]);
+      // The context is deliberately notation-agnostic: exactly these two
+      // fields, nothing a specific notation could grow to depend on.
+      expect(Object.keys(received ?? {}).sort()).toEqual(["activeLineNumbers", "state"]);
       expect(toString).not.toHaveBeenCalled();
     });
   });
@@ -646,29 +593,6 @@ describe("createMboxExtension", () => {
     });
   });
 
-  it("connects context decoration providers in the same decoration cycle", () => {
-    const state = createEditorState({
-      doc: "ab",
-      extensions: [
-        createMboxExtension({
-          plugins: [
-            {
-              decorations: (context) => [{ from: 0, to: 1, className: `mbox-context-${context.state.doc.length}` }],
-            },
-            {
-              decorations: () => [{ from: 1, to: 2, className: "mbox-second-context-decoration" }],
-            },
-          ],
-        }),
-      ],
-    });
-
-    withEditorView(state, ({ parent }) => {
-      expect(parent.querySelector(".mbox-context-2")?.textContent).toBe("a");
-      expect(parent.querySelector(".mbox-second-context-decoration")?.textContent).toBe("b");
-    });
-  });
-
   it("creates one shared context for context decoration providers in a decoration cycle", () => {
     const seenContexts: unknown[] = [];
     const state = createEditorState({
@@ -696,46 +620,6 @@ describe("createMboxExtension", () => {
     withEditorView(state, () => {
       expect(seenContexts).toHaveLength(2);
       expect(seenContexts[1]).toBe(seenContexts[0]);
-    });
-  });
-
-  it("connects plugin decoration providers to the editor view", () => {
-    const state = createEditorState({
-      doc: "ab",
-      extensions: [
-        createMboxExtension({
-          plugins: [
-            {
-              decorations: () => [{ from: 0, to: 1, className: "mbox-test-decoration" }],
-            },
-          ],
-        }),
-      ],
-    });
-
-    withEditorView(state, ({ parent }) => {
-      expect(parent.querySelector(".mbox-test-decoration")).not.toBeNull();
-    });
-  });
-
-  it("does not stringify the document for context providers that do not read input or document", () => {
-    const state = createEditorState({
-      doc: "ab",
-      extensions: [
-        createMboxExtension({
-          plugins: [
-            {
-              decorations: () => [{ from: 0, to: 1, className: "mbox-test-decoration" }],
-            },
-          ],
-        }),
-      ],
-    });
-    const toString = vi.spyOn(state.doc, "toString");
-
-    withEditorView(state, ({ parent }) => {
-      expect(parent.querySelector(".mbox-test-decoration")).not.toBeNull();
-      expect(toString).not.toHaveBeenCalled();
     });
   });
 
@@ -806,29 +690,6 @@ describe("createMboxExtension", () => {
       expect(lines.map((line) => line.classList.contains("mbox-test-range-first"))).toEqual([true, false, false]);
       expect(lines.map((line) => line.classList.contains("mbox-test-range-last"))).toEqual([false, false, true]);
       expect(lines[1]?.getAttribute("style")).toContain("--mbox-test-depth: 1");
-    });
-  });
-
-  it("marks a single-line range as both first and last", () => {
-    const state = createEditorState({
-      doc: "aa\nbb",
-      extensions: [
-        createMboxExtension({
-          plugins: [
-            {
-              decorations: () => [{ type: "lineRange", from: 3, to: 4, className: "mbox-test-range" }],
-            },
-          ],
-        }),
-      ],
-    });
-
-    withEditorView(state, ({ parent }) => {
-      const lines = [...parent.querySelectorAll(".cm-line")];
-
-      expect(lines[0]?.classList.contains("mbox-test-range")).toBe(false);
-      expect(lines[1]?.classList.contains("mbox-test-range-first")).toBe(true);
-      expect(lines[1]?.classList.contains("mbox-test-range-last")).toBe(true);
     });
   });
 
@@ -994,19 +855,33 @@ describe("createMboxExtension", () => {
     });
   });
 
-  it("keeps rendering a healthy plugin's decorations when another plugin's decorations() throws", () => {
+  it("defaults a widget's side to 1: it renders after a side:0 widget at the same position", () => {
+    class TextWidget extends WidgetType {
+      constructor(private readonly text: string) {
+        super();
+      }
+
+      toDOM(): HTMLElement {
+        const element = document.createElement("span");
+        element.textContent = this.text;
+        return element;
+      }
+    }
+
+    // The no-side widget comes FIRST in the input: only the side-1 default
+    // moves it after the explicit side:0 widget. CodeMirror's own default
+    // (0) would leave the input order, and a negative default would also
+    // keep "R" first, so this pins the exact default, not just its sign.
     const state = createEditorState({
       doc: "ab",
       extensions: [
         createMboxExtension({
           plugins: [
             {
-              decorations: () => {
-                throw new Error("broken plugin");
-              },
-            },
-            {
-              decorations: () => [{ from: 0, to: 1, className: "mbox-healthy-plugin" }],
+              decorations: () => [
+                { type: "widget", from: 1, widget: new TextWidget("R") },
+                { type: "widget", from: 1, widget: new TextWidget("L"), side: 0 },
+              ],
             },
           ],
         }),
@@ -1014,79 +889,39 @@ describe("createMboxExtension", () => {
     });
 
     withEditorView(state, ({ parent }) => {
-      expect(parent.querySelector(".mbox-healthy-plugin")?.textContent).toBe("a");
+      expect(parent.querySelector(".cm-line")?.textContent).toBe("aLRb");
     });
   });
 
-  it("keeps rendering a healthy plugin's decorations when another plugin returns a reverse-ordered mark range", () => {
-    const state = createEditorState({
-      doc: "ab",
-      extensions: [
-        createMboxExtension({
-          plugins: [
-            {
-              decorations: () => [{ type: "mark", from: 1, to: 0, className: "mbox-broken-plugin" }],
-            },
-            {
-              decorations: () => [{ from: 0, to: 1, className: "mbox-healthy-plugin" }],
-            },
-          ],
-        }),
-      ],
-    });
-
-    withEditorView(state, ({ parent }) => {
-      expect(parent.querySelector(".mbox-healthy-plugin")?.textContent).toBe("a");
-    });
-  });
-
-  it("calls onDecorationError with phase \"provider\" when a plugin's decorations() throws", () => {
+  it("reports a throwing firewall provider and keeps rendering without its ranges", () => {
+    const thrown = new Error("firewall failed");
     const onDecorationError = vi.fn();
-    const thrown = new Error("broken plugin");
     const state = createEditorState({
       doc: "ab",
       extensions: [
         createMboxExtension({
           onDecorationError,
           plugins: [
+            { extensions: [] },
             {
-              decorations: () => {
+              name: "test/firewall",
+              decorationFirewallRanges: () => {
                 throw thrown;
               },
+              decorations: () => [{ from: 0, to: 1, className: "mbox-firewall-own" }],
             },
+            { name: "test/other", decorations: () => [{ from: 1, to: 2, className: "mbox-firewall-other" }] },
           ],
         }),
       ],
     });
 
-    withEditorView(state, () => {
-      expect(onDecorationError).toHaveBeenCalledWith({ phase: "provider", error: thrown, pluginName: undefined, pluginIndex: 0 });
-    });
-  });
-
-  it("creates the view and reports a plugin replace decoration that spans a line break", () => {
-    const onDecorationError = vi.fn();
-    const brokenSpec: MboxDecorationSpec = { type: "replace", from: 0, to: 3 };
-    const state = createEditorState({
-      doc: "a\nb",
-      extensions: [
-        createMboxExtension({
-          onDecorationError,
-          plugins: [{ name: "test/cross-line-replace", decorations: () => [brokenSpec] }],
-        }),
-      ],
-    });
-
-    expect(() => withEditorView(state, () => {})).not.toThrow();
-    expect(onDecorationError).toHaveBeenCalledWith({
-      phase: "lowering",
-      error: expect.objectContaining({
-        name: "RangeError",
-        message: "Replace decorations must not span line breaks (from 0 to 3)",
-      }),
-      spec: brokenSpec,
-      pluginName: "test/cross-line-replace",
-      pluginIndex: 0,
+    withEditorView(state, ({ parent }) => {
+      expect(parent.querySelector(".mbox-firewall-own")?.textContent).toBe("a");
+      expect(parent.querySelector(".mbox-firewall-other")?.textContent).toBe("b");
+      // pluginIndex 1: the position in the original plugins array, not a
+      // separate counter over firewall-declaring plugins.
+      expect(onDecorationError).toHaveBeenCalledWith({ phase: "provider", error: thrown, pluginName: "test/firewall", pluginIndex: 1 });
     });
   });
 

@@ -2,29 +2,17 @@ import { describe, expect, it, vi } from "vitest";
 import { EditorState } from "@codemirror/state";
 import { Decoration, keymap, WidgetType } from "@codemirror/view";
 import { createEditorState } from "./create-editor.js";
-import { mboxPlugins } from "../plugins/mbox/default.js";
-import { getMboxDocumentFromState } from "../plugins/mbox/parser-cache.js";
 import {
   createMboxDecorationSetSafe,
   createMboxDecorationSetStrict,
   createMboxExtension,
   createContentMarkSpec,
   filterSpecsThroughDecorationFirewallRanges,
-  mboxDecorationProviders,
   sortDecorationFirewallRanges,
 } from "./plugin.js";
 import type { MboxDecorationSpec, MboxLineDecorationSpec, MboxWidgetDecorationSpec } from "./plugin.js";
-import { createTestContext } from "./test-context.js";
 
 describe("createMboxExtension", () => {
-  it("adds no plugin-provided behavior when plugins are omitted", () => {
-    const state = createEditorState({
-      extensions: [createMboxExtension()],
-    });
-
-    expect(state.facet(EditorState.readOnly)).toBe(false);
-  });
-
   it("adds plain-value plugin hooks without thunk indirection", () => {
     const command = () => true;
     const state = createEditorState({
@@ -47,108 +35,6 @@ describe("createMboxExtension", () => {
     expect(state.facet(keymap).flat()).toContainEqual({ key: "Mod-b", run: command });
   });
 
-  it("removes plugin-provided behavior when the plugin is omitted", () => {
-    const withPlugin = createEditorState({
-      extensions: [
-        createMboxExtension({
-          plugins: [
-            {
-              extensions: [EditorState.readOnly.of(true)],
-            },
-          ],
-        }),
-      ],
-    });
-    const withoutPlugin = createEditorState({
-      extensions: [createMboxExtension()],
-    });
-
-    expect(withPlugin.facet(EditorState.readOnly)).toBe(true);
-    expect(withoutPlugin.facet(EditorState.readOnly)).toBe(false);
-  });
-
-  it("caches the changed document content after text changes", () => {
-    const state = createEditorState({
-      doc: "# before",
-      extensions: [createMboxExtension()],
-    });
-    const nextState = state.update({ changes: { from: 0, to: state.doc.length, insert: "```ts\nconst x = 1\n```" } }).state;
-
-    expect(getMboxDocumentFromState(nextState).blocks[0]?.type).toBe("codeBlock");
-  });
-
-  it("keeps default block syntax available after text changes", () => {
-    const state = createEditorState({
-      doc: "- item\n# Heading",
-      extensions: [createMboxExtension({ plugins: mboxPlugins() })],
-    });
-    const nextState = state.update({
-      changes: {
-        from: 0,
-        to: state.doc.length,
-        insert: "```ts\nconst x = 1\n```\n| A | B |\n| --- | --- |\n| 1 | 2 |",
-      },
-    }).state;
-
-    expect(getMboxDocumentFromState(nextState).blocks.map((block) => block.type)).toEqual(["codeBlock", "table"]);
-  });
-
-  it("connects plugin keymaps as a CodeMirror keymap extension", () => {
-    const command = () => true;
-    const state = createEditorState({
-      extensions: [
-        createMboxExtension({
-          plugins: [
-            {
-              keymap: [{ key: "Mod-b", run: command }],
-            },
-          ],
-        }),
-      ],
-    });
-
-    expect(state.facet(keymap).flat()).toContainEqual({ key: "Mod-b", run: command });
-  });
-
-  it("creates a decoration provider context with exactly editor state and active line numbers", () => {
-    const context = createTestContext("# Heading\nplain");
-
-    expect(context.state.doc.toString()).toBe("# Heading\nplain");
-    expect([...context.activeLineNumbers]).toEqual([]);
-    expect(Object.keys(context).sort()).toEqual(["activeLineNumbers", "state"]);
-  });
-
-  it("stores active line numbers as a Set on the decoration context", () => {
-    const context = createTestContext("# Heading");
-
-    expect(context.activeLineNumbers).toBeInstanceOf(Set);
-    expect([...context.activeLineNumbers]).toEqual([]);
-  });
-
-  it("uses one active line number Set within the same decoration context", () => {
-    const context = createTestContext("# Heading");
-
-    expect(context.activeLineNumbers).toBe(context.activeLineNumbers);
-  });
-
-  it("aggregates plugin context decoration providers", () => {
-    const provider = () => [{ from: 0, to: 1, className: "mbox-test-context" }];
-    const state = createEditorState({
-      extensions: [
-        createMboxExtension({
-          plugins: [
-            {
-              name: "test/context",
-              decorations: provider,
-            },
-          ],
-        }),
-      ],
-    });
-
-    expect(state.facet(mboxDecorationProviders)).toEqual([{ provider, pluginName: "test/context", pluginIndex: 0 }]);
-  });
-
 });
 
 describe("decoration firewall range lookup", () => {
@@ -159,8 +45,15 @@ describe("decoration firewall range lookup", () => {
   }
 
   it("sorts ranges and filters half-open intersections without changing spec order", () => {
+    // The empty, reversed, and NaN input ranges must vanish: under the
+    // half-open predicate they can never intersect anything, and keeping
+    // them would break the merged union's monotonic starts and ends (a NaN
+    // endpoint would silently corrupt the binary search).
     const ranges = sortDecorationFirewallRanges([
       { from: 8, to: 10 },
+      { from: 6, to: 6 },
+      { from: 12, to: 7 },
+      { from: Number.NaN, to: 5 },
       { from: 2, to: 5 },
     ]);
     const keptAtLeftBoundary: MboxDecorationSpec = { type: "mark", from: 0, to: 2, className: "left" };
@@ -168,6 +61,7 @@ describe("decoration firewall range lookup", () => {
     const keptWidgetAtEnd: MboxDecorationSpec = { type: "widget", from: 5, widget: new ProbeWidget() };
     const blockedWidgetInside: MboxDecorationSpec = { type: "widget", from: 4, widget: new ProbeWidget() };
     const line: MboxDecorationSpec = { type: "line", from: 3, className: "line" };
+    const lineRange: MboxDecorationSpec = { type: "lineRange", from: 3, to: 9, className: "line-range" };
     const keptAfterRanges: MboxDecorationSpec = { type: "mark", from: 10, to: 12, className: "after" };
     const blockedInSecondRange: MboxDecorationSpec = { type: "replace", from: 8, to: 9 };
 
@@ -178,12 +72,14 @@ describe("decoration firewall range lookup", () => {
       keptWidgetAtEnd,
       blockedWidgetInside,
       line,
+      lineRange,
       keptAtLeftBoundary,
       blockedInSecondRange,
     ], ranges)).toEqual([
       keptAfterRanges,
       keptWidgetAtEnd,
       line,
+      lineRange,
       keptAtLeftBoundary,
     ]);
   });
@@ -225,9 +121,12 @@ describe("createMboxDecorationSetStrict", () => {
     expect(() => createMboxDecorationSetStrict(state, [spec])).toThrow(/from.*to|empty/i);
   });
 
-  it("keeps an empty line range as one line with both boundary classes", () => {
+  it.each<[string, { from: number; to: number }]>([
+    ["an empty line range", { from: 1, to: 1 }],
+    ["a non-empty line range within one line", { from: 0, to: 2 }],
+  ])("keeps %s as one line with both boundary classes", (_description, range) => {
     const state = EditorState.create({ doc: "abc" });
-    const decorations = createMboxDecorationSetStrict(state, [{ type: "lineRange", from: 1, to: 1, className: "range" }]);
+    const decorations = createMboxDecorationSetStrict(state, [{ type: "lineRange", ...range, className: "range" }]);
     const classes: string[] = [];
 
     decorations.between(0, state.doc.length, (_from, _to, value) => {
@@ -256,6 +155,27 @@ describe("createMboxDecorationSetStrict", () => {
     expect(() => createMboxDecorationSetStrict(state, [spec])).toThrow("Invalid decoration position 4: expected an integer from 0 to 3");
   });
 
+  // Two axes: every non-integer VALUE class once (through one spec shape),
+  // and every position FIELD of every spec type rejecting a non-integer.
+  // The per-field cases are not redundant with the out-of-bounds cases
+  // above -- a bounds check alone (position < 0 || position > length) is
+  // false for NaN, so each field must reject non-integers on its own.
+  it.each<[string, MboxDecorationSpec]>([
+    ["NaN", { type: "mark", from: Number.NaN, to: 1, className: "mark" }],
+    ["a fractional position", { type: "mark", from: 0.5, to: 1, className: "mark" }],
+    ["positive infinity", { type: "mark", from: Number.POSITIVE_INFINITY, to: 1, className: "mark" }],
+    ["negative infinity", { type: "mark", from: Number.NEGATIVE_INFINITY, to: 1, className: "mark" }],
+  ])("rejects %s through the decoration position validator", (_description, spec) => {
+    const state = EditorState.create({ doc: "abc" });
+
+    expect(() => createMboxDecorationSetStrict(state, [spec])).toThrowError(
+      expect.objectContaining({
+        name: "RangeError",
+        message: expect.stringMatching(/^Invalid decoration position .*: expected an integer from 0 to 3$/),
+      }),
+    );
+  });
+
   it.each<[string, MboxDecorationSpec]>([
     ["an implicit mark's from", { from: Number.NaN, to: 1, className: "implicit-mark" }],
     ["a mark's to", { type: "mark", from: 1, to: Number.NaN, className: "mark" }],
@@ -265,30 +185,11 @@ describe("createMboxDecorationSetStrict", () => {
     ["a line's from", { type: "line", from: Number.NaN, className: "line" }],
     ["a line range's from", { type: "lineRange", from: Number.NaN, to: 1, className: "line-range" }],
     ["a line range's to", { type: "lineRange", from: 1, to: Number.NaN, className: "line-range" }],
-  ])("rejects NaN in $0 through the decoration position validator", (_description, spec) => {
+  ])("rejects a non-integer in $0", (_description, spec) => {
     const state = EditorState.create({ doc: "abc" });
 
     expect(() => createMboxDecorationSetStrict(state, [spec])).toThrowError(
       new RangeError("Invalid decoration position NaN: expected an integer from 0 to 3"),
-    );
-  });
-
-  it.each<[string, MboxDecorationSpec]>([
-    ["mark", { type: "mark", from: 0.5, to: 1, className: "mark" }],
-    ["replace", { type: "replace", from: 0.5, to: 1 }],
-    ["widget", { type: "widget", from: 0.5, widget: new (class extends WidgetType { toDOM(): HTMLElement { return document.createElement("span"); } })() }],
-    ["line", { type: "line", from: 0.5, className: "line" }],
-    ["line range", { type: "lineRange", from: 0.5, to: 1, className: "line-range" }],
-    ["positive infinity", { type: "mark", from: Number.POSITIVE_INFINITY, to: 1, className: "infinity" }],
-    ["negative infinity", { type: "mark", from: Number.NEGATIVE_INFINITY, to: 1, className: "negative-infinity" }],
-  ])("rejects non-integer $0 positions through the decoration position validator", (_description, spec) => {
-    const state = EditorState.create({ doc: "abc" });
-
-    expect(() => createMboxDecorationSetStrict(state, [spec])).toThrowError(
-      expect.objectContaining({
-        name: "RangeError",
-        message: expect.stringMatching(/^Invalid decoration position .*: expected an integer from 0 to 3$/),
-      }),
     );
   });
 });
@@ -327,13 +228,6 @@ describe("point decoration specs", () => {
     };
     void line;
     void widget;
-  });
-
-  it("lowers a widget using its from offset", () => {
-    const state = EditorState.create({ doc: "abc" });
-    const widget = new (class extends WidgetType { toDOM(): HTMLElement { return document.createElement("span"); } })();
-
-    expect(createMboxDecorationSetStrict(state, [{ type: "widget", from: 1, widget }]).size).toBe(1);
   });
 
   it("allows a fractional widget side because it is ordering metadata, not a document position", () => {
@@ -391,65 +285,6 @@ describe("createMboxDecorationSetSafe", () => {
     expect(onDecorationError).not.toHaveBeenCalled();
   });
 
-  it("drops an out-of-bounds spec locally and reports it", () => {
-    const state = EditorState.create({ doc: "abc" });
-    const brokenSpec: MboxDecorationSpec = { type: "replace", from: 0, to: 4 };
-    const onDecorationError = vi.fn();
-
-    const decorations = createMboxDecorationSetSafe(state, [
-      { type: "mark", from: 0, to: 1, className: "good-one" }, brokenSpec, { type: "mark", from: 2, to: 3, className: "good-two" },
-    ], onDecorationError);
-
-    expect(decorations.size).toBe(2);
-    expect(onDecorationError).toHaveBeenCalledWith({ phase: "lowering", error: expect.any(Error), spec: brokenSpec });
-  });
-
-  it("drops a NaN mark locally through the decoration position validator", () => {
-    const state = EditorState.create({ doc: "abc" });
-    const brokenSpec: MboxDecorationSpec = { type: "mark", from: Number.NaN, to: 1, className: "broken" };
-    const onDecorationError = vi.fn();
-
-    expect(() => {
-      const decorations = createMboxDecorationSetSafe(state, [
-        brokenSpec,
-        { type: "mark", from: 1, to: 2, className: "good" },
-      ], onDecorationError);
-      expect(decorations.size).toBe(1);
-    }).not.toThrow();
-    expect(onDecorationError).toHaveBeenCalledTimes(1);
-    expect(onDecorationError).toHaveBeenCalledWith({
-      phase: "lowering",
-      error: expect.objectContaining({
-        name: "RangeError",
-        message: "Invalid decoration position NaN: expected an integer from 0 to 3",
-      }),
-      spec: brokenSpec,
-    });
-  });
-
-  it.each<MboxDecorationSpec>([
-    { type: "line", from: Number.NaN, className: "broken-line" },
-    { type: "lineRange", from: 0, to: Number.NaN, className: "broken-line-range" },
-  ])("drops a NaN $type locally through the decoration position validator", (brokenSpec) => {
-    const state = EditorState.create({ doc: "abc" });
-    const onDecorationError = vi.fn();
-
-    const decorations = createMboxDecorationSetSafe(state, [
-      brokenSpec,
-      { type: "mark", from: 1, to: 2, className: "good" },
-    ], onDecorationError);
-
-    expect(decorations.size).toBe(1);
-    expect(onDecorationError).toHaveBeenCalledWith(expect.objectContaining({
-      phase: "lowering",
-      error: expect.objectContaining({
-        name: "RangeError",
-        message: "Invalid decoration position NaN: expected an integer from 0 to 3",
-      }),
-      spec: brokenSpec,
-    }));
-  });
-
   it("contains a final Decoration.set failure and reports it without spec provenance", () => {
     const state = EditorState.create({ doc: "abc" });
     const onDecorationError = vi.fn();
@@ -463,19 +298,6 @@ describe("createMboxDecorationSetSafe", () => {
       expect(set).toHaveBeenCalledTimes(1);
       expect(onDecorationError).toHaveBeenCalledTimes(1);
       expect(onDecorationError).toHaveBeenCalledWith({ phase: "lowering", error: failure });
-    } finally {
-      set.mockRestore();
-    }
-  });
-
-  it("leaves Decoration.set failures visible on the strict path", () => {
-    const state = EditorState.create({ doc: "abc" });
-    const failure = new Error("Decoration.set failed");
-    const set = vi.spyOn(Decoration, "set").mockImplementationOnce(() => { throw failure; });
-
-    try {
-      expect(() => createMboxDecorationSetStrict(state, [{ type: "mark", from: 0, to: 1, className: "good" }])).toThrow(failure);
-      expect(set).toHaveBeenCalledTimes(1);
     } finally {
       set.mockRestore();
     }

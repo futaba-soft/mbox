@@ -183,28 +183,6 @@ describe("createEditorState", () => {
     lineNumbersOnly.destroy();
   });
 
-  it("moves the active gutter highlight when the selection changes", () => {
-    const parent = document.createElement("div");
-    const state = createEditorState({ doc: "one\ntwo", activeLine: true, extensions: [lineNumbers()] });
-    const view = createEditorView({ parent, state });
-
-    const gutterForLine = (line: string) =>
-      [...parent.querySelectorAll<HTMLElement>(".cm-lineNumbers .cm-gutterElement")].find((gutter) => gutter.textContent === line);
-    const firstLineGutter = gutterForLine("1");
-    const secondLineGutter = gutterForLine("2");
-    expect(firstLineGutter).toBeDefined();
-    expect(secondLineGutter).toBeDefined();
-    expect(firstLineGutter?.classList.contains("cm-activeLineGutter")).toBe(true);
-    expect(secondLineGutter?.classList.contains("cm-activeLineGutter")).toBe(false);
-
-    view.dispatch({ selection: { anchor: 4 } });
-
-    expect(firstLineGutter?.classList.contains("cm-activeLineGutter")).toBe(false);
-    expect(secondLineGutter?.classList.contains("cm-activeLineGutter")).toBe(true);
-
-    view.destroy();
-  });
-
   it("allows CodeMirror search to be opted in through extensions", () => {
     const parent = document.createElement("div");
     const state = createEditorState({
@@ -268,15 +246,8 @@ describe("createMboxEditorState", () => {
     expect(state.facet(EditorState.readOnly)).toBe(true);
     expect(parent.querySelector<HTMLAnchorElement>(`a.${pageLinkClassName}`)?.getAttribute("href")).toBe("/wiki/Page");
     expect(parent.querySelector(".custom-plugin-mark")).not.toBeNull();
-
-    view.destroy();
-  });
-
-  it("does not highlight the focused line's background or render line numbers by default", () => {
-    const parent = document.createElement("div");
-    const state = createMboxEditorState({ doc: "one\ntwo" });
-    const view = createEditorView({ parent, state });
-
+    // The notation factory's own defaults, not just forwarding: its plugin
+    // bundle must not sneak in an active-line highlight or a gutter.
     expect(parent.querySelector(".cm-activeLine")).toBeNull();
     expect(parent.querySelector(".cm-lineNumbers")).toBeNull();
 

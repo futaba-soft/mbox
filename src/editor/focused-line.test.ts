@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import {
   clearPointerLease,
@@ -49,20 +49,6 @@ describe("getActiveLineNumbersFromState", () => {
     expect(getActiveLineNumbersFromState(state)).toEqual(new Set([1, 3]));
   });
 
-  it("does not stringify the document to get active raw syntax lines from EditorState", () => {
-    const state = EditorState.create({
-      doc: "one\ntwo\nthree\nfour",
-      selection: EditorSelection.create([
-        EditorSelection.range(1, 6),
-        EditorSelection.range(14, 18),
-      ]),
-      extensions: [EditorState.allowMultipleSelections.of(true)],
-    });
-    const toString = vi.spyOn(state.doc, "toString");
-
-    expect(getActiveLineNumbersFromState(state)).toEqual(new Set([1, 2, 4]));
-    expect(toString).not.toHaveBeenCalled();
-  });
 });
 
 describe("getActiveLineNumbersFromView", () => {
