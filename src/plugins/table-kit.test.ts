@@ -154,31 +154,13 @@ describe("table-kit caller boundary", () => {
         expect(createTableCellSpecs(rows, new Set([1]), classNames)).toEqual([]);
       },
     },
-    {
-      field: "excludeFromSemantics",
-      rows: () => [{ line: 1, from: 0, to: 3, cells: [{ from: 1, to: 2, content: { from: 1, to: 2 }, value: "x", excludeFromSemantics: true }] }],
-      assert: (rows: TableKitRow[]) => {
-        expect(styled(createTableCellSpecs(rows, new Set(), classNames, {}, { tableId: "t" })[0]).attributes).toEqual({
-          style: "--mbox-table-kit-column-width: 1ch; display: inline-block !important;",
-        });
-      },
-    },
-    {
-      field: "columnCount",
-      rows: () => [{ line: 1, from: 0, to: 3, cells: [{ from: 1, to: 2, content: { from: 1, to: 2 }, value: "x" }] }],
-      assert: (rows: TableKitRow[]) => {
-        expect(styled(createTableLineSpecs(rows, new Set(), classNames, { tableId: "t", columnCount: 3 })[0]).attributes).toEqual(expect.objectContaining({
-          "aria-colcount": "3",
-        }));
-      },
-    },
   ] as const;
 
   it.each(optionalFieldCases)("uses caller-supplied $field as policy, without inferring any other field", ({ rows, assert }) => {
     assert(rows());
   });
 
-  it("composes projection, virtual layout, excluded semantics, and logical column count without coupling them", () => {
+  it("composes projection and virtual layout without coupling them, deriving the column count", () => {
     const rows: TableKitRow[] = [
       { line: 1, from: 0, to: 8, cells: [
         { from: 1, to: 6, content: { from: 1, to: 6 }, value: " **x** ", displayValue: "x" },
@@ -187,31 +169,21 @@ describe("table-kit caller boundary", () => {
       { line: 2, from: 9, to: 12, cells: [
         { from: 10, to: 11, content: { from: 10, to: 11 }, value: "y" },
         { from: 12, to: 12, content: { from: 12, to: 12 }, value: "", virtual: true },
-        { from: 11, to: 12, content: { from: 11, to: 12 }, value: "z", excludeFromSemantics: true },
       ] },
     ];
-    const semantics = { tableId: "t", columnCount: 2 };
+    const semantics = { tableId: "t" };
     const cells = createTableCellSpecs(rows, new Set(), classNames, {}, semantics);
 
     expect(columnWidth(cells[0])).toBe(1);
     expect(cells[3]).toMatchObject({ type: "widget", from: 12 });
-    expect(styled(cells[4]).attributes).not.toHaveProperty("role");
     expect(styled(createTableLineSpecs(rows, new Set(), classNames, semantics)[0]).attributes).toEqual(expect.objectContaining({ "aria-colcount": "2" }));
   });
 
-  // These are the five meaningful equivalence classes for the four optional
+  // These are the meaningful equivalence classes for the two optional cell
   // inputs. `displayValue` changes width only; `virtual` is an idle-only
-  // presentation cell; `excludeFromSemantics` changes ARIA only; and
-  // `columnCount` changes table ARIA only. Each is independently meaningful,
-  // and the all-four case covers their composition.
-  //
-  // All 16 boolean combinations are not valid useful inputs: `virtual` and a
-  // non-empty `displayValue` cannot coexist meaningfully because virtual cells
-  // have no displayed source, while `excludeFromSemantics` on a virtual cell is
-  // redundant because virtual cells never receive cell ARIA. `columnCount`
-  // remains independent. The single-field cases plus the all-field case expose
-  // every effect and every pair's lack of inference without mechanically
-  // duplicating equivalent states.
+  // presentation cell; they cannot meaningfully coexist on one cell because a
+  // virtual cell has no displayed source. The single-field cases plus the
+  // composition case expose each effect and the lack of inference between them.
 
   function loweredSpecs(doc: string, plugin: MboxPlugin, activeLines: Iterable<number>) {
     const context = createTestContext(doc, { activeLines });
@@ -266,7 +238,7 @@ describe("table-kit caller boundary", () => {
     // does not cover failures unique to intermediate rows/cells: delimiter
     // rows are owned by createTableLineSpecs tests, partial-active cells by
     // createTableCellSpecs tests, and virtual/excess cells by the caller-
-    // boundary virtual/excludeFromSemantics tests.
+    // boundary virtual tests.
     expect(loweredByConsumer).toEqual({
       "mbox: idle": [
         ["line", 0, 0, -200000000, -200000000, "mbox-table mbox-table-header mbox-table-rendered", { id: "mbox-table-0", role: "table", "aria-rowcount": "2", "aria-colcount": "2", "aria-owns": "mbox-table-0-row-1", style: "--mbox-table-kit-cell-max-width: 50%; display: flex !important" }],
@@ -386,7 +358,6 @@ describe("createTableCellSpecs", () => {
       to: 33,
       content: { from: 32, to: 33 },
       value: "x",
-      excludeFromSemantics: true,
     });
     const rows = [headerRow(), delimiterRow(), excessBody];
 
@@ -398,6 +369,8 @@ describe("createTableCellSpecs", () => {
     expect(styled(inactive[2]).attributes).toEqual({ style: "--mbox-table-kit-column-width: 1ch" });
     expect(styled(inactive[3]).attributes).toEqual({ style: "--mbox-table-kit-column-width: 2ch" });
     expect(styled(inactive[6]).attributes).toEqual({
+      role: "cell",
+      "aria-colindex": "3",
       style: "--mbox-table-kit-column-width: 1ch; display: inline-block !important;",
     });
 

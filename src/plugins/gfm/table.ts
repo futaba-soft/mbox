@@ -155,12 +155,12 @@ function createGfmTableDiscardedTailRanges(document: GfmDocument, activeLines: R
 
 function createSpecsForTable(table: GfmTable, activeLines: ReadonlySet<number>, imageMinimumColumnWidth: number): MboxDecorationSpec[] {
   let rows = toKitRows(table, activeLines, imageMinimumColumnWidth);
+  // An idle row only ever carries header-participating cells (excess cells are
+  // sliced, short rows virtual-filled), so the kit's derived aria-colcount is
+  // already the header's logical column count.
   const semantics = rows.some((row) => activeLines.has(row.line))
     ? undefined
-    // Keep ARIA tied to the header's logical columns. Excess source text no
-    // longer reaches here at all -- an idle row only carries its participating
-    // cells -- so this count and the cells always agree.
-    : { tableId: `gfm-table-${table.from}`, columnCount: table.header.cells.length };
+    : { tableId: `gfm-table-${table.from}` };
   if (semantics) {
     rows = rows.map((row, index) => (index === 1 ? { ...row, attributes: { "aria-hidden": "true" } } : row));
   }

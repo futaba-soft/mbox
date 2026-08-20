@@ -5,10 +5,8 @@ import type { MboxDecorationSpec } from "../editor/plugin.js";
  * Shared table lowering mechanics. This module does not identify or select a
  * notation: each caller supplies parsed cell geometry, projected display text,
  * and ARIA policy. `displayValue` affects width only; `virtual` supplies an
- * idle-only placeholder; `excludeFromSemantics` suppresses that cell's ARIA
- * attributes for callers that still need it; and `columnCount` describes the caller's logical grid. These
- * policies may coexist across a table without the kit inferring one from
- * another.
+ * idle-only placeholder. These policies may coexist across a table without
+ * the kit inferring one from another.
  */
 
 /** @internal Constituent of the src-shared TableKitCell; not a package export. */
@@ -62,8 +60,6 @@ export interface TableKitCell {
    * source text and disappears completely while its row is active.
    */
   virtual?: boolean;
-/** Excludes a visible caller-provided cell from the logical ARIA grid. */
-  excludeFromSemantics?: boolean;
 }
 
 /**
@@ -90,11 +86,13 @@ export interface TableKitRow {
   attributes?: Record<string, string>;
 }
 
+/**
+ * The first semantic row anchors the table container and defaults to being the
+ * header row; `isHeaderCell` overrides that default per cell (Hatena's
+ * per-cell `*` headers).
+ */
 export interface TableKitSemantics {
   tableId: string;
-  headerRowIndex?: number;
-  /** The notation's logical column count, when it differs from a wide source row. */
-  columnCount?: number;
   isHeaderCell?: (row: TableKitRow, rowIndex: number, columnIndex: number) => boolean;
 }
 
@@ -201,7 +199,7 @@ export function createTableLineSpecs(
   const semanticRows = semantics && !rows.some((row) => activeLines.has(row.line))
     ? rows.filter((row) => row.includeInColumnWidths !== false)
     : [];
-  const header = semantics ? semanticRows[semantics.headerRowIndex ?? 0] : undefined;
+  const header = semantics ? semanticRows[0] : undefined;
   const rowIds = new Map(semanticRows.map((row, index) => [row, `${semantics!.tableId}-row-${index}`]));
   const bodyIds = semanticRows.filter((row) => row !== header).map((row) => rowIds.get(row)!);
   return rows.map((row) => {
@@ -214,7 +212,7 @@ export function createTableLineSpecs(
         id: semantics!.tableId,
         role: "table",
         "aria-rowcount": String(semanticRows.length),
-        "aria-colcount": String(semantics!.columnCount ?? Math.max(...semanticRows.map((semanticRow) => semanticRow.cells.length), 1)),
+        "aria-colcount": String(Math.max(...semanticRows.map((semanticRow) => semanticRow.cells.length), 1)),
         ...(bodyIds.length > 0 ? { "aria-owns": bodyIds.join(" ") } : {}),
       });
     } else if (rowIds.has(row)) {
@@ -369,7 +367,7 @@ export function createTableCellSpecs(
   const semanticRows = semantics && !rows.some((row) => activeLines.has(row.line))
     ? rows.filter((row) => row.includeInColumnWidths !== false)
     : [];
-  const header = semantics ? semanticRows[semantics.headerRowIndex ?? 0] : undefined;
+  const header = semantics ? semanticRows[0] : undefined;
   const semanticSet = new Set(semanticRows);
 
   return rows.flatMap((row, rowIndex) => {
@@ -387,7 +385,7 @@ export function createTableCellSpecs(
         raw,
         isSemanticRow,
         columnIndex + 1,
-        isSemanticRow && !cell.excludeFromSemantics
+        isSemanticRow
           ? {
               role: (semantics!.isHeaderCell?.(row, rowIndex, columnIndex) ?? row === header) ? "columnheader" : "cell",
               "aria-colindex": String(columnIndex + 1),
@@ -405,14 +403,13 @@ export function createTableHeaderRowSpecs(
 ): MboxDecorationSpec[] {
   if (!semantics || rows.some((row) => activeLines.has(row.line))) return [];
   const semanticRows = rows.filter((row) => row.includeInColumnWidths !== false);
-  const headerIndex = semantics.headerRowIndex ?? 0;
-  const header = semanticRows[headerIndex];
+  const header = semanticRows[0];
   if (!header) return [];
   return [{
     from: header.from,
     to: header.to,
     className: "",
-    attributes: { id: `${semantics.tableId}-row-${headerIndex}`, role: "row", style: "display: contents !important" },
+    attributes: { id: `${semantics.tableId}-row-0`, role: "row", style: "display: contents !important" },
   }];
 }
 
