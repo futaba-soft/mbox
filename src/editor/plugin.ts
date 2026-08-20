@@ -3,6 +3,14 @@ import { Decoration, EditorView, keymap, type KeyBinding, type WidgetType } from
 import { getActiveLineNumbersFromView, type MboxActiveLineNumbers } from "./focused-line.js";
 import { pointerLeaseController, pointerLeaseField } from "./pointer-lease.js";
 
+// The plugin contract and its runtime: how an MboxPlugin's decoration output
+// reaches the screen. In one update cycle the live facet builds a context
+// (state + active lines), collects firewall ranges, asks every provider for
+// specs, filters them through the firewall, validates and lowers each spec to
+// CodeMirror decorations, and aggregates the sorted set -- containing every
+// plugin failure (throw, non-array return, malformed spec) as an
+// onDecorationError report instead of letting it take the editor down.
+
 export type MboxThemeSpec = Parameters<typeof EditorView.theme>[0];
 
 /**
@@ -429,7 +437,7 @@ function createMboxDecorationContext(view: Pick<EditorView, "state" | "hasFocus"
 }
 
 function createDecorationRanges(spec: MboxDecorationSpec, state: EditorState) {
-  const normalizedSpecs = normalizeDecorationSpec(spec, state.doc.length, state.doc);
+  const normalizedSpecs = normalizeDecorationSpec(spec, state.doc);
 
   return normalizedSpecs.flatMap((normalizedSpec) => lowerDecorationSpec(normalizedSpec, state));
 }
@@ -437,7 +445,8 @@ function createDecorationRanges(spec: MboxDecorationSpec, state: EditorState) {
 /** Validates coordinates and turns every input spec into zero or more specs
  * that CodeMirror can lower. Empty ranges are valid input: marks and plain
  * replacements disappear, while a replacement widget becomes a point widget. */
-function normalizeDecorationSpec(spec: MboxDecorationSpec, documentLength: number, doc?: EditorState["doc"]): MboxDecorationSpec[] {
+function normalizeDecorationSpec(spec: MboxDecorationSpec, doc: EditorState["doc"]): MboxDecorationSpec[] {
+  const documentLength = doc.length;
   switch (spec.type) {
     case undefined:
     case "mark":
@@ -449,7 +458,7 @@ function normalizeDecorationSpec(spec: MboxDecorationSpec, documentLength: numbe
       validateDecorationPosition(spec.from, documentLength);
       validateDecorationPosition(spec.to, documentLength);
       validateDecorationRange(spec.from, spec.to);
-      if (doc?.sliceString(spec.from, spec.to).includes("\n")) {
+      if (doc.sliceString(spec.from, spec.to).includes("\n")) {
         throw new RangeError(`Replace decorations must not span line breaks (from ${spec.from} to ${spec.to})`);
       }
       if (spec.from !== spec.to) return [spec];

@@ -94,13 +94,6 @@ describe("defaultEditorPresentationThemeSpec", () => {
 });
 
 describe("editorPresentationTheme", () => {
-  it("builds the same default spec as defaultEditorPresentationThemeSpec when called with no options", () => {
-    // Can't inspect the compiled Extension's spec directly, so this pins the
-    // function to build on the same defaults as the exported constant --
-    // catches the fontSize/padding/minHeight defaults drifting apart from it.
-    expect(editorPresentationThemeSpecFor()).toEqual(defaultEditorPresentationThemeSpec);
-  });
-
   it("uses an explicitly passed fontSize/padding as a plain literal, not a CSS variable", () => {
     // A host that already chose a value in JS owns it outright -- layering a
     // CSS variable on top would let an unrelated stylesheet silently

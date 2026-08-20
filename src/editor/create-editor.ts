@@ -169,30 +169,9 @@ export interface EditorPresentationThemeOptions {
 }
 
 /**
- * Optional default editor-container presentation: comfortable font size and
- * padding, and a height that fills the parent element -- "&"'s `100%` is
- * relative, so unlike a fixed px floor it never fights an embedding context
- * (a comment box, a sidebar, ...). A host adds this to its own extensions if
- * it wants the reference look; nothing in core requires it.
- *
- * Every value here is a CSS variable with this default as its fallback (see
- * {@link editorPresentationThemeSpecFor}), so a host can retune the look from
- * a stylesheet alone, matching every namespace's own presentation theme.
- */
-export const defaultEditorPresentationThemeSpec: MboxThemeSpec = {
-  "&": {
-    fontSize: "var(--mbox-editor-font-size, 15px)",
-    minHeight: "var(--mbox-editor-min-height, 100%)",
-  },
-  ".cm-content": {
-    padding: "var(--mbox-editor-padding, 18px)",
-  },
-};
-
-/**
  * Pure spec builder behind {@link editorPresentationTheme}, exported so a
- * test can pin the function's defaults to {@link defaultEditorPresentationThemeSpec}
- * without inspecting the opaque `Extension` `EditorView.theme()` returns.
+ * test can pin its output without inspecting the opaque `Extension`
+ * `EditorView.theme()` returns.
  *
  * A value the caller explicitly passes is used as a plain literal, not
  * wrapped in a CSS variable: the caller already made a deliberate choice at
@@ -225,6 +204,19 @@ export function editorPresentationThemeSpecFor(options: EditorPresentationThemeO
 export function editorPresentationTheme(options: EditorPresentationThemeOptions = {}): Extension {
   return EditorView.theme(editorPresentationThemeSpecFor(options));
 }
+
+/**
+ * Optional default editor-container presentation: comfortable font size and
+ * padding, and a height that fills the parent element -- "&"'s `100%` is
+ * relative, so unlike a fixed px floor it never fights an embedding context
+ * (a comment box, a sidebar, ...). A host adds this to its own extensions if
+ * it wants the reference look; nothing in core requires it.
+ *
+ * Defined AS the builder's un-parameterized output, so the two cannot drift:
+ * every value is a CSS variable with the default as its fallback, and a host
+ * can retune the look from a stylesheet alone.
+ */
+export const defaultEditorPresentationThemeSpec: MboxThemeSpec = editorPresentationThemeSpecFor();
 
 function presentationExtensionsFor(presentation: MboxEditorPresentation | undefined, notationPresentationTheme: () => Extension): Extension[] {
   if (presentation === false) {
