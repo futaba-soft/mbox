@@ -2,6 +2,7 @@ import { WidgetType } from "@codemirror/view";
 import type { MboxDecorationSpec, MboxPlugin, MboxThemeSpec } from "../../editor/plugin.js";
 import type { MboxActiveLineNumbers } from "../../editor/focused-line.js";
 import { createInactiveInlineNodeSpecs } from "./inline-visitor.js";
+import { createFootnoteRefElement } from "../inline-notation-kit.js";
 import { getMboxDocumentFromState } from "./parser-cache.js";
 import type { MboxDocument, MboxFootnoteDefinitionBlock } from "./types.js";
 
@@ -27,18 +28,7 @@ export class MboxFootnoteRefWidget extends WidgetType {
   }
 
   toDOM(): HTMLElement {
-    const element = document.createElement(this.targetId ? "a" : "span");
-    element.className = mboxFootnoteRefClassName;
-    element.textContent = this.label;
-    if (this.targetId) {
-      element.setAttribute("href", `#${this.targetId}`);
-      element.setAttribute("role", "doc-noteref");
-      element.setAttribute("aria-label", `Footnote ${this.label}`);
-    }
-    if (this.note) {
-      element.title = this.note;
-    }
-    return element;
+    return createFootnoteRefElement({ label: this.label, note: this.note, targetId: this.targetId, className: mboxFootnoteRefClassName });
   }
 }
 

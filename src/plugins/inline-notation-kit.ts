@@ -40,6 +40,34 @@ export function createInactiveInlineNotationSpecs(
     : [{ type: "replace", from: range.from, to: range.to, widget: createWidget() }];
 }
 
+export interface FootnoteRefElementOptions {
+  /** The reference's label, shown as the chip's text. */
+  label: string;
+  /** The definition's flattened body, shown as the chip's tooltip when non-empty. */
+  note: string;
+  /** The definition element's id; without one the chip stays a plain span. */
+  targetId?: string;
+  className: string;
+}
+
+/** Builds the chip a footnote reference collapses to on an idle line: a
+ * doc-noteref link to its definition when one exists, a plain span otherwise.
+ * mbox and GFM render the identical element; only the class name differs. */
+export function createFootnoteRefElement(options: FootnoteRefElementOptions): HTMLElement {
+  const element = document.createElement(options.targetId ? "a" : "span");
+  element.className = options.className;
+  element.textContent = options.label;
+  if (options.targetId) {
+    element.setAttribute("href", `#${options.targetId}`);
+    element.setAttribute("role", "doc-noteref");
+    element.setAttribute("aria-label", `Footnote ${options.label}`);
+  }
+  if (options.note) {
+    element.title = options.note;
+  }
+  return element;
+}
+
 export interface AnchorElementOptions {
   href: string;
   text: string;

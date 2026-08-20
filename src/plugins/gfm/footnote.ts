@@ -3,7 +3,7 @@ import type { EditorState } from "@codemirror/state";
 import type { MboxDecorationSpec, MboxPlugin, MboxThemeSpec } from "../../editor/plugin.js";
 import type { GfmDocument } from "./parser.js";
 import { getGfmDocumentFromState } from "./parser-cache.js";
-import { createInactiveInlineNotationSpecs } from "../inline-notation-kit.js";
+import { createFootnoteRefElement, createInactiveInlineNotationSpecs } from "../inline-notation-kit.js";
 
 // GFM footnotes, presented the way the original HyperMD presents FOOTREF /
 // FOOTNOTE:
@@ -38,18 +38,7 @@ export class GfmFootnoteRefWidget extends WidgetType {
   }
 
   toDOM(): HTMLElement {
-    const element = document.createElement(this.targetId ? "a" : "span");
-    element.className = gfmFootnoteRefClassName;
-    element.textContent = this.label;
-    if (this.targetId) {
-      element.setAttribute("href", `#${this.targetId}`);
-      element.setAttribute("role", "doc-noteref");
-      element.setAttribute("aria-label", `Footnote ${this.label}`);
-    }
-    if (this.note) {
-      element.title = this.note;
-    }
-    return element;
+    return createFootnoteRefElement({ label: this.label, note: this.note, targetId: this.targetId, className: gfmFootnoteRefClassName });
   }
 }
 
