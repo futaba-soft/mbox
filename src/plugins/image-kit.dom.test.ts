@@ -64,6 +64,9 @@ describe("createImageKitSpecs", () => {
     expect(anchor?.getAttribute("href")).toBe("https://example.com");
     expect(image?.className).toBe(classNames.element);
     expect(image?.alt).toBe("Alt");
+    // The kit owns these loading attributes for every notation's images.
+    expect(image?.loading).toBe("lazy");
+    expect(image?.decoding).toBe("async");
   });
 
   it("carries the image's extra class into the measure widget too, so the reserved size matches the preview", () => {
