@@ -53,6 +53,42 @@ function createImageElement(src: string, alt: string, className: string): HTMLIm
   return image;
 }
 
+/**
+ * The one figure both the visible preview and the hidden measure render: same
+ * alt, same link wrapper, so the reserved size cannot drift from what the
+ * preview actually occupies (a failed load renders alt text; host CSS may
+ * style the anchor). `hidden` only flips the accessibility affordances.
+ */
+function createFigure(image: ImageKitImage, figureClassName: string, elementClassName: string, hidden: boolean): HTMLElement {
+  const figure = document.createElement("figure");
+  figure.className = figureClassName;
+  figure.dataset.src = image.src;
+  if (image.alt !== undefined) {
+    figure.dataset.alt = image.alt;
+  }
+  if (hidden) {
+    figure.setAttribute("aria-hidden", "true");
+  } else {
+    figure.setAttribute("role", "figure");
+  }
+
+  const element = createImageElement(image.src, image.alt ?? "", elementClassName);
+  if (image.link) {
+    const anchor = document.createElement("a");
+    anchor.setAttribute("href", image.link);
+    anchor.setAttribute("target", "_blank");
+    anchor.setAttribute("rel", "noreferrer");
+    if (hidden) {
+      anchor.tabIndex = -1;
+    }
+    anchor.appendChild(element);
+    figure.appendChild(anchor);
+  } else {
+    figure.appendChild(element);
+  }
+  return figure;
+}
+
 export class ImageKitTokenWidget extends WidgetType {
   constructor(
     private readonly image: ImageKitImage,
@@ -110,26 +146,12 @@ export class ImageKitPreviewWidget extends WidgetType {
   }
 
   toDOM(): HTMLElement {
-    const figure = document.createElement("figure");
-    figure.className = `${this.classNames.image} ${this.classNames.preview}${imageClassNameSuffix(this.image)}`;
-    figure.dataset.src = this.image.src;
-    if (this.image.alt !== undefined) {
-      figure.dataset.alt = this.image.alt;
-    }
-    figure.setAttribute("role", "figure");
-
-    const image = createImageElement(this.image.src, this.image.alt ?? "", this.classNames.element);
-    if (this.image.link) {
-      const anchor = document.createElement("a");
-      anchor.setAttribute("href", this.image.link);
-      anchor.setAttribute("target", "_blank");
-      anchor.setAttribute("rel", "noreferrer");
-      anchor.appendChild(image);
-      figure.appendChild(anchor);
-    } else {
-      figure.appendChild(image);
-    }
-    return figure;
+    return createFigure(
+      this.image,
+      `${this.classNames.image} ${this.classNames.preview}${imageClassNameSuffix(this.image)}`,
+      this.classNames.element,
+      false,
+    );
   }
 }
 
@@ -170,6 +192,7 @@ export class ImageKitMeasureWidget extends WidgetType {
       this.constructor === other.constructor &&
       this.image.src === other.image.src &&
       this.image.alt === other.image.alt &&
+      this.image.link === other.image.link &&
       this.image.className === other.image.className &&
       this.classNames === other.classNames &&
       this.measureClassNames === other.measureClassNames
@@ -211,15 +234,12 @@ export class ImageKitMeasureWidget extends WidgetType {
    * margin) without re-deriving the class list and image attributes.
    */
   protected renderFigure(): HTMLElement {
-    const figure = document.createElement("figure");
-    figure.className = `${this.classNames.image} ${this.classNames.preview} ${this.measureClassNames.measure}${imageClassNameSuffix(this.image)}`;
-    figure.dataset.src = this.image.src;
-    if (this.image.alt !== undefined) {
-      figure.dataset.alt = this.image.alt;
-    }
-    figure.setAttribute("aria-hidden", "true");
-    figure.appendChild(createImageElement(this.image.src, "", this.classNames.element));
-    return figure;
+    return createFigure(
+      this.image,
+      `${this.classNames.image} ${this.classNames.preview} ${this.measureClassNames.measure}${imageClassNameSuffix(this.image)}`,
+      this.classNames.element,
+      true,
+    );
   }
 }
 

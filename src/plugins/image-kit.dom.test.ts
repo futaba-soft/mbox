@@ -81,6 +81,32 @@ describe("createImageKitSpecs", () => {
   });
 });
 
+describe("ImageKitMeasureWidget figure shape", () => {
+  it("mirrors the preview's alt and link wrapper so the reserved size matches what the preview renders", () => {
+    const image = { src: "image.png", alt: "Alt", link: "https://example.com" };
+    const dom = new ImageKitMeasureWidget(image, classNames, measureClassNames).toDOM();
+    const anchor = dom.querySelector<HTMLAnchorElement>("a");
+    const element = dom.querySelector<HTMLImageElement>("img");
+
+    // A failed load renders the preview's alt text at the alt text's height;
+    // an alt-less hidden figure would reserve the height of nothing.
+    expect(element?.alt).toBe("Alt");
+    // Host CSS styling the preview's anchor (borders, padding) must size the
+    // hidden figure identically -- but a hidden figure must not be reachable.
+    expect(anchor?.getAttribute("href")).toBe("https://example.com");
+    expect(anchor?.tabIndex).toBe(-1);
+    expect(dom.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("treats measures differing only in link as unequal, since the link changes the figure DOM", () => {
+    const linked = new ImageKitMeasureWidget({ src: "image.png", link: "https://example.com" }, classNames, measureClassNames);
+    const bare = new ImageKitMeasureWidget({ src: "image.png" }, classNames, measureClassNames);
+
+    expect(linked.eq(bare)).toBe(false);
+    expect(bare.eq(linked)).toBe(false);
+  });
+});
+
 describe("ImageKitMeasureWidget resize lifecycle", () => {
   it("observes the figure, cancels its laid-out inline size, and disconnects on destroy", () => {
     const observed: Element[] = [];
