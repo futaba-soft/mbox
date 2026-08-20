@@ -14,8 +14,9 @@ export type InlineNotationSource = string | { sliceString(from: number, to: numb
  * decision beside the shared inline-notation reveal rule so a new caller
  * cannot accidentally reintroduce the crash by forgetting a second guard.
  *
- * Temporary 8-pre behavior: leave multiline notation raw. Section 8A replaces
- * this with the widget-plus-hidden-lines rendering model.
+ * Multiline inline notation therefore stays raw. Rendering it would take a
+ * widget-plus-hidden-lines model (the block formula plugin's shape); no inline
+ * caller has needed that so far, so the simpler rule stands.
  */
 export function canReplaceInlineNotation(range: InlineNotationKitRange, source: InlineNotationSource): boolean {
   const text = typeof source === "string" ? source.slice(range.from, range.to) : source.sliceString(range.from, range.to);

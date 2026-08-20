@@ -266,8 +266,8 @@ export function createImageKitSpecs(
     widgetFactories.measure ?? ((image: ImageKitImage) => new ImageKitMeasureWidget(image, classNames, measureClassNames));
 
   return images.flatMap((image): MboxDecorationSpec[] => {
-    // See canReplaceInlineNotation: this is the image-kit route, rather than
-    // the shared link/footnote route. Section 8A will render its hidden lines.
+    // See canReplaceInlineNotation: a multiline image stays raw here, the
+    // same rule the shared link/footnote route applies.
     if (!canReplaceInlineNotation(image, source)) {
       return [];
     }
