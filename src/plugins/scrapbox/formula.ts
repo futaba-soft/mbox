@@ -1,5 +1,6 @@
 import { WidgetType } from "@codemirror/view";
 import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
+import { populateMathElement, visuallyHiddenSourceTheme } from "../math-kit.js";
 import type { MboxActiveLineNumbers } from "../../editor/focused-line.js";
 import type { ScrapboxInlineNode } from "./inline.js";
 import { collectScrapboxInlineNodeResults } from "./inline-walker.js";
@@ -67,32 +68,9 @@ export class ScrapboxFormulaWidget extends WidgetType {
   toDOM(): HTMLElement {
     const element = document.createElement("span");
     element.className = `${scrapboxFormulaClassName}${this.block ? ` ${scrapboxFormulaBlockClassName}` : ""}`;
-    element.setAttribute("role", "math");
-    if (this.render) {
-      try {
-        element.appendChild(this.render(this.expression));
-      } catch {
-        // `onDecorationError` only receives failures while providers create or
-        // lower specs. CodeMirror invokes WidgetType.toDOM() later, outside that
-        // path, so reporting here would require a separate public error channel.
-        // Keep this failure contained and make the source visible instead.
-        element.textContent = this.expression;
-        return element;
-      }
-
-      // This deliberately stays local rather than sharing GFM's widget code:
-      // Scrapbox owns a single inline replacement, while GFM coordinates both
-      // inline and multi-line block replacements. The renderer contract itself
-      // uses the same names and wording in both namespaces.
-      if (!this.render.providesAccessibleMath) {
-        const source = document.createElement("span");
-        source.className = scrapboxFormulaSourceClassName;
-        source.textContent = this.expression;
-        element.appendChild(source);
-      }
-    } else {
-      element.textContent = this.expression;
-    }
+    // The widget stays local while the fill is shared: Scrapbox owns a single
+    // inline replacement, GFM coordinates inline and multi-line block widgets.
+    populateMathElement(element, this.expression, this.render, scrapboxFormulaSourceClassName);
     return element;
   }
 }
@@ -189,17 +167,7 @@ export function scrapboxFormulaPlugin(options: ScrapboxFormulaPluginOptions = {}
       [`.${scrapboxFormulaHiddenLineClassName}`]: {
         display: "none",
       },
-      [`.${scrapboxFormulaSourceClassName}`]: {
-        border: "0",
-        clip: "rect(0 0 0 0)",
-        height: "1px",
-        margin: "-1px",
-        overflow: "hidden",
-        padding: "0",
-        position: "absolute",
-        whiteSpace: "nowrap",
-        width: "1px",
-      },
+      ...visuallyHiddenSourceTheme(scrapboxFormulaSourceClassName),
     },
     decorations: (context) => {
       const document = getScrapboxDocumentFromState(context.state);

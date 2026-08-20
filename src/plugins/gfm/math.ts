@@ -1,6 +1,7 @@
 import { WidgetType } from "@codemirror/view";
 import type { Text } from "@codemirror/state";
 import type { MboxDecorationSpec, MboxPlugin, MboxThemeSpec } from "../../editor/plugin.js";
+import { populateMathElement, visuallyHiddenSourceTheme } from "../math-kit.js";
 import { isGfmMathFence, type GfmCodeBlock, type GfmDocument, type GfmInlineMath } from "./parser.js";
 import { getGfmDocumentFromState } from "./parser-cache.js";
 import { isLineSpanActive } from "./active-lines.js";
@@ -71,30 +72,7 @@ export class GfmMathWidget extends WidgetType {
     // Keep the exported base class for host CSS compatibility, while the
     // presentation class distinguishes inline and block widgets.
     element.className = `${gfmMathClassName} ${this.inline ? gfmMathInlineClassName : gfmMathBlockClassName}`;
-    element.setAttribute("role", "math");
-
-    try {
-      element.appendChild(this.render(this.expression));
-    } catch {
-      // `onDecorationError` only receives failures while providers create or
-      // lower specs. CodeMirror invokes WidgetType.toDOM() later, outside that
-      // path, so reporting here would require a separate public error channel.
-      // Keep this failure contained and make the source visible instead.
-      element.textContent = this.expression;
-      return element;
-    }
-
-    // Do not inspect renderer output to guess whether it contains MathML: that
-    // is brittle. An unconditional hidden source would make capable renderers
-    // announce the equation twice. The renderer declares the capability above;
-    // unmarked renderers receive this fallback, so AT is never left with no
-    // mathematical equivalent.
-    if (!this.render.providesAccessibleMath) {
-      const source = document.createElement("span");
-      source.className = gfmMathSourceClassName;
-      source.textContent = this.expression;
-      element.appendChild(source);
-    }
+    populateMathElement(element, this.expression, this.render, gfmMathSourceClassName);
     return element;
   }
 }
@@ -204,17 +182,7 @@ const gfmMathTheme: MboxThemeSpec = {
   [`.${gfmMathHiddenLineClassName}`]: {
     display: "none",
   },
-  [`.${gfmMathSourceClassName}`]: {
-    border: "0",
-    clip: "rect(0 0 0 0)",
-    height: "1px",
-    margin: "-1px",
-    overflow: "hidden",
-    padding: "0",
-    position: "absolute",
-    whiteSpace: "nowrap",
-    width: "1px",
-  },
+  ...visuallyHiddenSourceTheme(gfmMathSourceClassName),
 };
 
 export function gfmMathPlugin(options: GfmMathPluginOptions = {}): MboxPlugin {
