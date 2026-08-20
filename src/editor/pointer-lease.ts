@@ -48,12 +48,14 @@ interface ActivePointerLease {
   lineNumber: number;
   startX: number;
   startY: number;
+  /** Pending deferred release, owned by this lease alone -- a stale timer can
+   * never touch a newer lease on the same pointer id. */
+  releaseTimer?: ReturnType<typeof setTimeout>;
 }
 
 class PointerLeaseController {
   private readonly window: Window;
   private readonly leases = new Map<number, ActivePointerLease>();
-  private readonly releaseTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
   constructor(private readonly view: EditorView) {
     this.window = view.dom.ownerDocument.defaultView ?? window;
@@ -72,10 +74,10 @@ class PointerLeaseController {
     this.window.removeEventListener("pointerup", this.onPointerUp, true);
     this.window.removeEventListener("pointercancel", this.onPointerCancel, true);
     this.window.removeEventListener("blur", this.onBlur);
-    for (const timer of this.releaseTimers.values()) {
-      clearTimeout(timer);
+    for (const lease of this.leases.values()) {
+      clearTimeout(lease.releaseTimer);
     }
-    this.releaseTimers.clear();
+    this.leases.clear();
   }
 
   private readonly onPointerDown = (event: PointerEvent): void => {
@@ -147,15 +149,11 @@ class PointerLeaseController {
   };
 
   private scheduleRelease(lease: ActivePointerLease): void {
-    if (this.releaseTimers.has(lease.pointerId)) {
+    if (lease.releaseTimer !== undefined) {
       return;
     }
     // This task runs after click dispatch and native activation.
-    const timer = setTimeout(() => {
-      this.releaseTimers.delete(lease.pointerId);
-      this.release(lease);
-    }, 0);
-    this.releaseTimers.set(lease.pointerId, timer);
+    lease.releaseTimer = setTimeout(() => this.release(lease), 0);
   }
 
   private release(lease: ActivePointerLease): void {
@@ -164,11 +162,7 @@ class PointerLeaseController {
     if (this.leases.get(lease.pointerId) !== lease) {
       return;
     }
-    const timer = this.releaseTimers.get(lease.pointerId);
-    if (timer !== undefined) {
-      clearTimeout(timer);
-      this.releaseTimers.delete(lease.pointerId);
-    }
+    clearTimeout(lease.releaseTimer);
     this.leases.delete(lease.pointerId);
     this.view.dispatch({ effects: clearPointerLease.of(lease.pointerId) });
   }
