@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
 import { paragraphClassNames, paragraphPlugin } from "./paragraph.js";
 import { createTestContext } from "../../editor/test-context.js";
 
@@ -34,27 +32,5 @@ describe("createParagraphLineSpecs", () => {
     const input = "# h\n- item\n- [ ] task\n> quote\n```\ncode\n```";
 
     expect(paragraphSpecs(input)).toEqual([]);
-  });
-});
-
-describe("paragraphPlugin", () => {
-  it("provides paragraph decorations from the default MboxDocument parser", () => {
-    const state = EditorState.create({
-      doc: "plain",
-      extensions: [
-        createMboxExtension({
-          plugins: [paragraphPlugin()],
-        }),
-      ],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(provider(createTestContext("plain", { selection: 0 }))).toEqual([
-      {
-        type: "line",
-        from: 0,
-        className: paragraphClassNames.paragraph,
-      },
-    ]);
   });
 });

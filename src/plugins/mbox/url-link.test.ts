@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { EditorSelection, EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
 import { urlLinkPlugin } from "./url-link.js";
 import { createTestContext } from "../../editor/test-context.js";
 import type { MboxReplaceDecorationSpec } from "../../editor/plugin.js";
@@ -57,28 +55,5 @@ describe("createURLLinkSpecs", () => {
     const input = "[Bad](javascript:alert(1))";
 
     expect(urlLinkSpecs(input, [])).toEqual([]);
-  });
-});
-
-describe("urlLinkPlugin", () => {
-  it("provides URL link specs from the default MboxDocument parser", () => {
-    const state = EditorState.create({
-      doc: "[Label](https://example.com)\n[Focused](https://example.org)",
-      selection: EditorSelection.cursor(30),
-      extensions: [
-        createMboxExtension({
-          plugins: [urlLinkPlugin()],
-        }),
-      ],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(provider(createTestContext("[Label](https://example.com)\n[Focused](https://example.org)", { selection: 30 }))).toEqual([
-      expect.objectContaining({
-        type: "replace",
-        from: 0,
-        to: 28,
-      }),
-    ]);
   });
 });

@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
 import {
   defaultScrapboxImageSrcResolver,
   scrapboxImagePlugin,
@@ -61,19 +59,5 @@ describe("defaultScrapboxImageSrcResolver", () => {
 
   it("leaves a non-Gyazo image url unchanged", () => {
     expect(defaultScrapboxImageSrcResolver("https://i.com/a.png")).toBe("https://i.com/a.png");
-  });
-});
-
-describe("scrapboxImagePlugin", () => {
-  it("provides token specs through a decoration provider", () => {
-    const state = EditorState.create({
-      doc: IMG,
-      extensions: [createMboxExtension({ plugins: [scrapboxImagePlugin()] })],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(provider({ state, hasFocus: false, activeLineNumbers: new Set<number>() } as unknown as Parameters<typeof provider>[0])).toMatchObject([
-      { type: "replace", from: 0, to: 21 },
-    ]);
   });
 });

@@ -1,6 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import { EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
 import {
   scrapboxHashTagClassName,
   scrapboxLinkClassName,
@@ -96,27 +94,11 @@ describe("createScrapboxLinkSpecs", () => {
 });
 
 describe("scrapboxLinkPlugin", () => {
-  it("provides specs through a decoration provider", () => {
-    const state = EditorState.create({
-      doc: "[Page]",
-      extensions: [createMboxExtension({ plugins: [scrapboxLinkPlugin()] })],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(provider({ state, hasFocus: false, activeLineNumbers: new Set<number>() } as unknown as Parameters<typeof provider>[0])).toMatchObject([
-      { type: "replace", from: 0, to: 6 },
-    ]);
-  });
-
   it("uses the cached source input instead of stringifying the document separately", () => {
-    const state = EditorState.create({
-      doc: "[Page]",
-      extensions: [createMboxExtension({ plugins: [scrapboxLinkPlugin()] })],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-    const toString = vi.spyOn(state.doc, "toString");
+    const context = createTestContext("[Page]");
+    const toString = vi.spyOn(context.state.doc, "toString");
 
-    provider({ state, hasFocus: false, activeLineNumbers: new Set<number>() } as unknown as Parameters<typeof provider>[0]);
+    scrapboxLinkPlugin().decorations!(context);
 
     expect(toString).toHaveBeenCalledTimes(1);
   });

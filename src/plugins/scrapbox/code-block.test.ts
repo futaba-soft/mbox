@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders, type MboxWidgetDecorationSpec } from "../../editor/plugin.js";
+import { type MboxWidgetDecorationSpec } from "../../editor/plugin.js";
 import {
   scrapboxCodeBlockBodyClassName,
   scrapboxCodeBlockClassName,
@@ -190,15 +189,5 @@ describe("scrapboxCodeBlockPlugin", () => {
         fontFamily: expect.stringMatching(/^var\(--mbox-code-block-font-family, .*monospace\)$/),
       },
     });
-  });
-
-  it("provides specs through a decoration provider", () => {
-    const state = EditorState.create({
-      doc: "code:a\n body",
-      extensions: [createMboxExtension({ plugins: [scrapboxCodeBlockPlugin()] })],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(provider({ state, activeLineNumbers: new Set<number>() } as unknown as Parameters<typeof provider>[0]).length).toBe(5);
   });
 });

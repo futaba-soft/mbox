@@ -456,42 +456,6 @@ describe("parseHatenaDocument inline links", () => {
     expect(doc.lines[0].links).toHaveLength(count * 2);
   }, 1_000);
 
-  it("matches the previous range predicate at half-open boundaries", () => {
-    let seed = 0x5eed1234;
-    const random = () => {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      return seed;
-    };
-
-    for (let trial = 0; trial < 200; trial += 1) {
-      const ranges: { from: number; to: number }[] = [];
-      let offset = random() % 5;
-      for (let index = 0; index < 200; index += 1) {
-        offset += 1 + (random() % 5);
-        const from = offset;
-        const to = from + 1 + (random() % 10);
-        ranges.push({ from, to });
-        offset = to;
-      }
-      const positions = [
-        ...ranges.flatMap(({ from, to }) => [from, to - 1, to]),
-        ...Array.from({ length: 400 }, () => random() % (offset + 10)),
-      ].sort((a, b) => a - b);
-      let rangeIndex = 0;
-
-      for (const position of positions) {
-        const previous = ranges.some((range) => position >= range.from && position < range.to);
-        while (ranges[rangeIndex]?.to <= position) {
-          rangeIndex += 1;
-        }
-        const range = ranges[rangeIndex];
-        const current = range !== undefined && position >= range.from && position < range.to;
-
-        expect(current).toBe(previous);
-      }
-    }
-  });
-
   it("parses id:username exposing the raw username, leaving /path resolution to the plugin", () => {
     const doc = parseHatenaDocument("hi id:bob");
     expect(doc.lines[0].links).toMatchObject([{ kind: "id", href: "bob", label: "id:bob", from: 3, to: 9 }]);

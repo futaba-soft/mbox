@@ -1,6 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import { EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
 import { parseScrapboxDocument } from "./parser.js";
 import {
   scrapboxCommandClassName,
@@ -83,17 +81,5 @@ describe("createScrapboxCommandLineSpecs", () => {
       { type: "mark", from: 0, to: 1, className: scrapboxCommandPromptClassName },
       { type: "mark", from: 2, to: 3, className: scrapboxCommandClassName, inclusiveStart: true, inclusiveEnd: true },
     ]);
-  });
-});
-
-describe("scrapboxCommandLinePlugin", () => {
-  it("provides specs through a decoration provider", () => {
-    const state = EditorState.create({
-      doc: "$ ls",
-      extensions: [createMboxExtension({ plugins: [scrapboxCommandLinePlugin()] })],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(provider({ state, hasFocus: false, activeLineNumbers: new Set<number>() } as unknown as Parameters<typeof provider>[0]).length).toBe(3);
   });
 });

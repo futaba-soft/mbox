@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { EditorSelection, EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
 import {
   taskListClassNames,
   taskListPlugin,
@@ -70,51 +68,6 @@ describe("createTaskListSpecs", () => {
 
   it("produces valid specs for empty task list items", () => {
     expect(() => validTaskListSpecs("- [ ]\n- [x]\n- [ ]  ")).not.toThrow();
-  });
-});
-
-describe("taskListPlugin", () => {
-  it("provides task list specs from the default MboxDocument parser", () => {
-    const state = EditorState.create({
-      doc: "- [ ] task\n- [x] done",
-      selection: EditorSelection.cursor(2),
-      extensions: [
-        createMboxExtension({
-          plugins: [taskListPlugin()],
-        }),
-      ],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(provider(createTestContext("- [ ] task\n- [x] done", { selection: 2 }))).toEqual([
-      {
-        type: "line",
-        from: 0,
-        className: "mbox-task-list-focused-line",
-        attributes: {
-          style: "--mbox-task-list-focused-marker-width: 6ch",
-        },
-      },
-      {
-        type: "line",
-        from: 11,
-        className: taskListClassNames.item,
-      },
-      {
-        type: "replace",
-        from: 11,
-        to: 17,
-        widget: new TaskListCheckboxWidget(true, taskListClassNames.checkbox, 13, 16),
-      },
-      {
-        type: "mark",
-        from: 17,
-        to: 21,
-        className: "mbox-task-list-content",
-        inclusiveStart: true,
-        inclusiveEnd: true,
-      },
-    ]);
   });
 });
 

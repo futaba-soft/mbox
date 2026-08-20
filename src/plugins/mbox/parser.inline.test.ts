@@ -1,5 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { measureDoubledSizeRatio } from "../../test-kit/performance.js";
 import { parseMboxDocument } from "./parser.js";
 
 // Section 10 TDD test list:
@@ -81,30 +82,12 @@ function inlineSource(input: string): string {
 const PERFORMANCE_SAMPLES = 5;
 
 function doubledSizeRatio(makeInput: (count: number) => string, count: number): { smaller: number; larger: number; ratio: number } {
-  // Build inputs before timing: string construction is O(n), while this guard
-  // is specifically about the parser's scaling behaviour.
-  const inputs = new Map([count, count * 2].map((size) => [size, makeInput(size)]));
-  const run = (size: number) => parseMboxDocument(inputs.get(size)!);
-
-  // Warm both measured sizes so JIT compilation does not skew either side of
-  // a sample pair.
-  run(count);
-  run(count * 2);
-  // Alternate the order to distribute time-direction effects between sizes,
-  // then use the paired-ratio median rather than its most favorable sample.
-  const samples = Array.from({ length: PERFORMANCE_SAMPLES }, (_, sample) => {
-    const sizes = sample % 2 === 0 ? [count, count * 2] : [count * 2, count];
-    const durations = new Map<number, number>();
-    for (const size of sizes) {
-      const started = performance.now();
-      run(size);
-      durations.set(size, performance.now() - started);
-    }
-    const smaller = durations.get(count)!;
-    const larger = durations.get(count * 2)!;
-    return { smaller, larger, ratio: larger / Math.max(smaller, 0.01) };
-  }).sort((left, right) => left.ratio - right.ratio);
-  return samples[Math.floor(samples.length / 2)]!;
+  return measureDoubledSizeRatio({
+    count,
+    samples: PERFORMANCE_SAMPLES,
+    makeInput,
+    run: (input) => parseMboxDocument(input),
+  });
 }
 
 describe("parseMboxDocument (inline)", () => {

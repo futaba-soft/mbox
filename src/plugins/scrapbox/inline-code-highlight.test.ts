@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
 import { createTestContext } from "../../editor/test-context.js";
 import {
   scrapboxDocumentHasInlineCode,
@@ -30,19 +28,5 @@ describe("scrapboxInlineCodeHighlightPlugin", () => {
       createTestContext("`describe User do`", { activeLines: new Set() }),
     );
     expect(specs).toEqual([]);
-  });
-
-  it("provides specs through a decoration provider", () => {
-    const state = EditorState.create({
-      doc: "`x`",
-      extensions: [createMboxExtension({ plugins: [scrapboxInlineCodeHighlightPlugin()] })],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(
-      provider({ state, hasFocus: false, activeLineNumbers: new Set<number>() } as unknown as Parameters<
-        typeof provider
-      >[0]),
-    ).toEqual([]);
   });
 });

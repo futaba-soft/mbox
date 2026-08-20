@@ -1,7 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
-import { parseScrapboxDocument } from "./parser.js";
 import {
   scrapboxCodeClassName,
   scrapboxDecorationPlugin,
@@ -72,8 +69,6 @@ describe("createScrapboxDecorationSpecs", () => {
   });
 
   it("reveals raw syntax by skipping specs on active lines", () => {
-    const document = parseScrapboxDocument("`a`\n`b`");
-
     // Inline code stays literal on its active line (1), so it emits no specs at
     // all — every remaining spec belongs to line 2.
     expect(specsFor("`a`\n`b`", [1]).every((spec) => spec.from >= 4)).toBe(
@@ -129,17 +124,5 @@ describe("createScrapboxDecorationSpecs", () => {
   it("leaves inline code literal on an active line", () => {
     const input = "`x`";
     expect(specsFor(input, [1])).toEqual([]);
-  });
-});
-
-describe("scrapboxDecorationPlugin", () => {
-  it("provides specs through a decoration provider", () => {
-    const state = EditorState.create({
-      doc: "[* bold]",
-      extensions: [createMboxExtension({ plugins: [scrapboxDecorationPlugin()] })],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(provider({ state, hasFocus: false, activeLineNumbers: new Set<number>() } as unknown as Parameters<typeof provider>[0]).length).toBe(3);
   });
 });

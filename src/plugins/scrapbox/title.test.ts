@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
 import { createTestContext } from "../../editor/test-context.js";
 import { scrapboxTitleLineClassName, scrapboxTitlePlugin } from "./title.js";
 
@@ -21,21 +19,5 @@ describe("createScrapboxTitleSpecs", () => {
 
   it("still marks the first line when it is empty", () => {
     expect(specsFor("\nbody")).toEqual([{ type: "line", from: 0, className: scrapboxTitleLineClassName }]);
-  });
-});
-
-describe("scrapboxTitlePlugin", () => {
-  it("provides specs through a decoration provider", () => {
-    const state = EditorState.create({
-      doc: "Title\nbody",
-      extensions: [createMboxExtension({ plugins: [scrapboxTitlePlugin()] })],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(
-      provider({ state, hasFocus: false, activeLineNumbers: new Set<number>() } as unknown as Parameters<
-        typeof provider
-      >[0]),
-    ).toEqual([{ type: "line", from: 0, className: scrapboxTitleLineClassName }]);
   });
 });

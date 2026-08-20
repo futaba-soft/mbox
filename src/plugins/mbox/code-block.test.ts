@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
 import { parseMboxDocument } from "./parser.js";
 import {
   codeBlockHighlightClassNames,
@@ -175,17 +173,7 @@ describe("createCodeBlockFenceMarkerHideSpecs", () => {
 
 describe("codeBlockHighlightPlugin", () => {
   it("creates JavaScript token specs inside a fenced code block when opted in", () => {
-    const state = EditorState.create({
-      doc: "```ts\nconst x = 1\n```",
-      extensions: [
-        createMboxExtension({
-          plugins: [codeBlockHighlightPlugin()],
-        }),
-      ],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(provider(createTestContext("```ts\nconst x = 1\n```", { selection: 0 }))).toEqual(
+    expect(codeBlockHighlightSpecs("```ts\nconst x = 1\n```")).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           from: 6,
@@ -197,17 +185,7 @@ describe("codeBlockHighlightPlugin", () => {
   });
 
   it("creates TypeScript token specs when the info string is a TypeScript filename", () => {
-    const state = EditorState.create({
-      doc: "```sample.ts\nconst x: number = 1\n```",
-      extensions: [
-        createMboxExtension({
-          plugins: [codeBlockHighlightPlugin()],
-        }),
-      ],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(provider(createTestContext("```sample.ts\nconst x: number = 1\n```", { selection: 0 }))).toEqual(
+    expect(codeBlockHighlightSpecs("```sample.ts\nconst x: number = 1\n```")).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           from: 13,
@@ -219,17 +197,7 @@ describe("codeBlockHighlightPlugin", () => {
   });
 
   it("does not create token specs for code blocks without a supported language id", () => {
-    const state = EditorState.create({
-      doc: "```\nconst x = 1\n```",
-      extensions: [
-        createMboxExtension({
-          plugins: [codeBlockHighlightPlugin()],
-        }),
-      ],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(provider(createTestContext("```\nconst x = 1\n```", { selection: 0 }))).toEqual([]);
+    expect(codeBlockHighlightSpecs("```\nconst x = 1\n```")).toEqual([]);
   });
 });
 
@@ -248,23 +216,4 @@ describe("codeBlockPlugin", () => {
     });
   });
 
-  it("provides code block specs from the default MboxDocument parser", () => {
-    const state = EditorState.create({
-      doc: "```ts\nconst x = 1\n```",
-      extensions: [
-        createMboxExtension({
-          plugins: [codeBlockPlugin()],
-        }),
-      ],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(provider(createTestContext("```ts\nconst x = 1\n```", { selection: 0 }))).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ type: "line", from: 0 }),
-        expect.objectContaining({ from: 3, to: 5, className: codeBlockClassNames.info }),
-        expect.objectContaining({ from: 6, to: 18, className: codeBlockClassNames.text }),
-      ]),
-    );
-  });
 });

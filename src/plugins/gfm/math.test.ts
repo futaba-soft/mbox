@@ -11,6 +11,7 @@ import {
 } from "./parser.js";
 import { gfmInlineCodePlugin, gfmInlineCodePluginExcludingMath } from "./inline-code.js";
 import { gfmPlugins } from "./index.js";
+import { measureDoubledSizeRatio } from "../../test-kit/performance.js";
 
 function specsFor(input: string) {
   return gfmMathPlugin({
@@ -24,38 +25,21 @@ function specsFor(input: string) {
 
 const PERFORMANCE_SAMPLES = 5;
 
-function doubledSizeRatio(run: (count: number) => void, count: number): { smaller: number; larger: number; ratio: number } {
-  // Warm both measured sizes so JIT compilation does not skew either side of
-  // a sample pair.
-  run(count);
-  run(count * 2);
-  // Alternate the order to distribute time-direction effects between sizes,
-  // then use the paired-ratio median rather than its most favorable sample.
-  const samples = Array.from({ length: PERFORMANCE_SAMPLES }, (_, sample) => {
-    const sizes = sample % 2 === 0 ? [count, count * 2] : [count * 2, count];
-    const durations = new Map<number, number>();
-    for (const size of sizes) {
-      const started = performance.now();
-      run(size);
-      durations.set(size, performance.now() - started);
-    }
-    const smaller = durations.get(count)!;
-    const larger = durations.get(count * 2)!;
-    return { smaller, larger, ratio: larger / Math.max(smaller, 0.01) };
-  }).sort((left, right) => left.ratio - right.ratio);
-  return samples[Math.floor(samples.length / 2)]!;
-}
-
 describe("gfmMathPlugin", () => {
   it("checks protected-range intersections without a candidate × range scan", () => {
-    const result = doubledSizeRatio((count) => {
-      const ranges: ProtectedRange[] = Array.from({ length: count }, (_, index) => ({ from: index * 3, to: index * 3 + 1 }));
-      let intersections = 0;
-      for (let index = 0; index < count; index += 1) {
-        if (intersectsProtected(ranges, count * 3 + index, count * 3 + index + 1)) intersections += 1;
-      }
-      expect(intersections).toBe(0);
-    }, 40_000);
+    const result = measureDoubledSizeRatio({
+      count: 40_000,
+      samples: PERFORMANCE_SAMPLES,
+      makeInput: (size): ProtectedRange[] => Array.from({ length: size }, (_, index) => ({ from: index * 3, to: index * 3 + 1 })),
+      run: (ranges) => {
+        const count = ranges.length;
+        let intersections = 0;
+        for (let index = 0; index < count; index += 1) {
+          if (intersectsProtected(ranges, count * 3 + index, count * 3 + index + 1)) intersections += 1;
+        }
+        expect(intersections).toBe(0);
+      },
+    });
 
     // The ratio is the regression guard. This post-completion cap records an
     // abnormally slow completed measurement; it cannot interrupt synchronous
@@ -65,31 +49,39 @@ describe("gfmMathPlugin", () => {
   }, 15_000);
 
   it("finds line offsets without rescanning from the document start", () => {
-    const result = doubledSizeRatio((count) => {
-      const lineStarts = Array.from({ length: count }, (_, index) => index * 2);
-      let lineTotal = 0;
-      for (let index = 0; index < count; index += 1) {
-        lineTotal += lineAtOffset(lineStarts, index * 2);
-      }
-      expect(lineTotal).toBe(count * (count + 1) / 2);
-    }, 20_000);
+    const result = measureDoubledSizeRatio({
+      count: 20_000,
+      samples: PERFORMANCE_SAMPLES,
+      makeInput: (size) => Array.from({ length: size }, (_, index) => index * 2),
+      run: (lineStarts) => {
+        const count = lineStarts.length;
+        let lineTotal = 0;
+        for (let index = 0; index < count; index += 1) {
+          lineTotal += lineAtOffset(lineStarts, index * 2);
+        }
+        expect(lineTotal).toBe(count * (count + 1) / 2);
+      },
+    });
 
     expect(result.ratio).toBeLessThan(3);
     expect(result.larger).toBeLessThan(1_000);
   }, 15_000);
 
   it("collects crossed raw-HTML ranges without splice removal", () => {
-    const inputFor = (count: number) =>
-      `${Array.from({ length: count }, (_, index) => `<x${index}>`).join("")}${Array.from({ length: count }, (_, index) => `</x${index}>`).join("")}`;
     // 16k → 32k makes the splice-removal mutation take tens of milliseconds,
     // so the quadratic regression is robust against timer noise while the
     // linear implementation remains comfortably below the coarse time cap.
-    // Input construction is deliberately outside the timed region: this test
-    // measures range collection, not Array#from or string concatenation.
-    const inputs = new Map([100, 16_000, 32_000].map((count) => [count, inputFor(count)]));
-    const result = doubledSizeRatio((count) => {
-      expect(collectRawHtmlElementRanges(inputs.get(count)!)).toHaveLength(count);
-    }, 16_000);
+    const result = measureDoubledSizeRatio({
+      count: 16_000,
+      samples: PERFORMANCE_SAMPLES,
+      makeInput: (size) => ({
+        size,
+        input: `${Array.from({ length: size }, (_, index) => `<x${index}>`).join("")}${Array.from({ length: size }, (_, index) => `</x${index}>`).join("")}`,
+      }),
+      run: ({ size, input }) => {
+        expect(collectRawHtmlElementRanges(input)).toHaveLength(size);
+      },
+    });
 
     expect(result.ratio).toBeLessThan(3);
     expect(result.larger).toBeLessThan(1_000);
@@ -98,17 +90,17 @@ describe("gfmMathPlugin", () => {
   it("derives entity-decoded GFM info-string spans in linear time", () => {
     // 6k → 12k keeps the normal parse comfortably measurable while a rejected
     // prefix-redecode span search completes as a clean ratio failure instead
-    // of hanging the synchronous Vitest worker. Input construction stays out
-    // of the timed region; this measures the parser's info-string walk.
-    const inputs = new Map([6_000, 12_000].map((count) => {
-      const infoValue = "&#116;".repeat(count);
-      return [count, `\`\`\`${infoValue}\nx\n\`\`\``];
-    }));
-    const result = doubledSizeRatio((count) => {
-      const block = parseGfmDocument(inputs.get(count)!).codeBlocks[0]!;
-      expect(block.language).toMatchObject({ id: expect.any(String), span: { from: 3, to: count * 6 + 3 } });
-      expect(block.language?.id).toHaveLength(count);
-    }, 6_000);
+    // of hanging the synchronous Vitest worker.
+    const result = measureDoubledSizeRatio({
+      count: 6_000,
+      samples: PERFORMANCE_SAMPLES,
+      makeInput: (size) => ({ size, input: `\`\`\`${"&#116;".repeat(size)}\nx\n\`\`\`` }),
+      run: ({ size, input }) => {
+        const block = parseGfmDocument(input).codeBlocks[0]!;
+        expect(block.language).toMatchObject({ id: expect.any(String), span: { from: 3, to: size * 6 + 3 } });
+        expect(block.language?.id).toHaveLength(size);
+      },
+    });
 
     expect(result.ratio).toBeLessThan(3);
     expect(result.larger).toBeLessThan(5_000);

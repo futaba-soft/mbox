@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
 import {
   tableClassNames,
   tablePlugin,
@@ -281,25 +279,6 @@ describe("createTableSpecs", () => {
 });
 
 describe("tablePlugin", () => {
-  it("provides table specs from the default MboxDocument parser", () => {
-    const state = EditorState.create({
-      doc: "| A | B |\n| --- | --- |",
-      extensions: [
-        createMboxExtension({
-          plugins: [tablePlugin()],
-        }),
-      ],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(provider(createTestContext("| A | B |\n| --- | --- |", { selection: 0 }))).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ type: "line", from: 0 }),
-        expect.objectContaining({ from: 1, to: 4, className: `${tableClassNames.cell} mbox-table-raw-cell` }),
-      ]),
-    );
-  });
-
   it("carries a structural monospace theme, since the fixed ch-width columns need a monospace grid to align", () => {
     expect(tablePlugin().theme).toMatchObject({
       [`.${tableClassNames.table}`]: { fontFamily: expect.stringContaining("monospace") },

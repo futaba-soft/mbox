@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { createEditorView } from "../../editor/create-editor.js";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
+import { createMboxExtension } from "../../editor/plugin.js";
 import { scrapboxDecorationPlugin, scrapboxStrongClassName } from "./decoration.js";
 import { parseScrapboxDocument } from "./parser.js";
 import {
@@ -270,16 +270,7 @@ describe("createScrapboxLinkSpecs", () => {
 
 describe("scrapboxLinkPlugin", () => {
   it("builds the icon image src from the raw icon name via the iconUrl option", () => {
-    const state = EditorState.create({
-      doc: "[demo-user.icon]",
-      extensions: [
-        createMboxExtension({
-          plugins: [scrapboxLinkPlugin({ iconUrl: (iconName) => `https://icons.example/${iconName}/icon` })],
-        }),
-      ],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-    const [spec] = provider({ state, hasFocus: false, activeLineNumbers: new Set<number>() } as unknown as Parameters<typeof provider>[0]);
+    const [spec] = specsFor("[demo-user.icon]", { iconUrl: (iconName: string) => `https://icons.example/${iconName}/icon` });
     const image = ((spec as MboxReplaceDecorationSpec).widget as ScrapboxIconWidget).toDOM().querySelector<HTMLImageElement>(`img.${scrapboxIconImageClassName}`);
 
     // A relative icon passes its bare name through untouched — the consumer's

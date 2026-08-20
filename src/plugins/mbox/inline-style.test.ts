@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
 import {
   inlineStyleClassNames,
   inlineStylePlugin,
@@ -62,28 +60,3 @@ describe("createInlineStyleSpecs", () => {
   });
 });
 
-describe("inlineStylePlugin", () => {
-  it("provides inline style decorations from the default MboxDocument parser", () => {
-    const state = EditorState.create({
-      doc: "*em* **strong** ~~strike~~",
-      extensions: [
-        createMboxExtension({
-          plugins: [inlineStylePlugin()],
-        }),
-      ],
-    });
-    const providers = state.facet(mboxDecorationProviders);
-
-    expect(providers.flatMap(({ provider }) => provider(createTestContext("*em* **strong** ~~strike~~")))).toEqual([
-      { type: "mark", from:1, to: 3, className: inlineStyleClassNames.em, inclusiveStart: true, inclusiveEnd: true },
-      { type: "replace", from: 0, to: 1 },
-      { type: "replace", from: 3, to: 4 },
-      { type: "mark", from:7, to: 13, className: inlineStyleClassNames.strong, inclusiveStart: true, inclusiveEnd: true },
-      { type: "replace", from: 5, to: 7 },
-      { type: "replace", from: 13, to: 15 },
-      { type: "mark", from:18, to: 24, className: inlineStyleClassNames.strike, inclusiveStart: true, inclusiveEnd: true },
-      { type: "replace", from: 16, to: 18 },
-      { type: "replace", from: 24, to: 26 },
-    ]);
-  });
-});

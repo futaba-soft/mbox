@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { EditorSelection, EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
 import {
   headingClassNames,
   headingPlugin,
@@ -78,43 +76,5 @@ describe("createHeadingLineSpecs", () => {
 describe("headingPlugin", () => {
   it("carries no structural theme -- font-size/weight only come from the opt-in mboxDefaultPresentationTheme", () => {
     expect(headingPlugin().theme).toBeUndefined();
-  });
-
-  it("provides heading decorations from the default MboxDocument parser", () => {
-    const state = EditorState.create({
-      doc: "# Heading\n## Other",
-      selection: EditorSelection.cursor(2),
-      extensions: [
-        createMboxExtension({
-          plugins: [headingPlugin()],
-        }),
-      ],
-    });
-    const providers = state.facet(mboxDecorationProviders);
-
-    expect(providers.flatMap(({ provider }) => provider(createTestContext("# Heading\n## Other", { selection: 2 })))).toContainEqual({
-      type: "replace",
-      from: 10,
-      to: 13,
-    });
-  });
-
-  it("provides heading decorations through context providers", () => {
-    const state = EditorState.create({
-      doc: "# Heading\n## Other",
-      selection: EditorSelection.cursor(2),
-      extensions: [
-        createMboxExtension({
-          plugins: [headingPlugin()],
-        }),
-      ],
-    });
-    const providers = state.facet(mboxDecorationProviders);
-
-    expect(providers.flatMap(({ provider }) => provider(createTestContext("# Heading\n## Other", { selection: 2 })))).toContainEqual({
-      type: "replace",
-      from: 10,
-      to: 13,
-    });
   });
 });

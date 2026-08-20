@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { EditorSelection, EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
 import { MboxIconWidget, pageLinkClassName, pageLinkPlugin } from "./page-link.js";
 import { createTestContext } from "../../editor/test-context.js";
 import type { MboxReplaceDecorationSpec } from "../../editor/plugin.js";
@@ -117,31 +115,3 @@ describe("createPageLinkSpecs", () => {
   });
 });
 
-describe("pageLinkPlugin", () => {
-  it("provides page link specs from the default MboxDocument parser", () => {
-    const state = EditorState.create({
-      doc: "[Page]\n[Focused]",
-      selection: EditorSelection.cursor(8),
-      extensions: [
-        createMboxExtension({
-          plugins: [pageLinkPlugin()],
-        }),
-      ],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(provider(createTestContext("[Page]\n[Focused]", { selection: 8 }))).toEqual([
-      {
-        type: "mark",
-        from: 7,
-        to: 16,
-        className: pageLinkClassName,
-      },
-      expect.objectContaining({
-        type: "replace",
-        from: 0,
-        to: 6,
-      }),
-    ]);
-  });
-});

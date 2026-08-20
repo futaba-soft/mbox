@@ -1,40 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { EditorSelection, EditorState } from "@codemirror/state";
-import { createEditorState } from "../../editor/create-editor.js";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
 import { plainMarkerPlugin } from "./plain-marker.js";
 import { createTestContext, validateDecorationSpecs } from "../../testing.js";
-
-describe("plainMarkerPlugin", () => {
-  it("provides marker decoration specs from the default MboxDocument parser", () => {
-    const state = createEditorState({
-      doc: "# Heading",
-      extensions: [
-        createMboxExtension({
-          plugins: [plainMarkerPlugin()],
-        }),
-      ],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(provider(createTestContext("# Heading")).filter((spec) => "className" in spec && spec.className === "mbox-plain-marker")).toEqual([{ from: 0, to: 1, className: "mbox-plain-marker" }]);
-  });
-
-  it("keeps marker syntax on every selected line out of the hide class", () => {
-    const state = EditorState.create({
-      doc: "# Heading\n- item",
-      selection: EditorSelection.range(0, 16),
-      extensions: [
-        createMboxExtension({
-          plugins: [plainMarkerPlugin()],
-        }),
-      ],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(provider(createTestContext("# Heading\n- item", { selection: { anchor: 0, head: 16 } })).filter((spec) => "className" in spec && spec.className === "mbox-plain-marker-hide")).toEqual([]);
-  });
-});
 
 describe("plainMarkerPlugin specs", () => {
   const plainMarkerSpecs = (doc: string, activeLines: Iterable<number> = []) =>
@@ -78,6 +44,12 @@ describe("plainMarkerPlugin specs", () => {
     expect(
       plainMarkerSpecs("# Heading\n## Other", [1]).filter((spec) => "className" in spec && spec.className === "mbox-plain-marker-hide"),
     ).toEqual([{ type: "mark", from: 10, to: 13, className: "mbox-plain-marker-hide" }]);
+  });
+
+  it("keeps marker syntax on every selected line out of the hide class", () => {
+    expect(
+      plainMarkerSpecs("# Heading\n- item", [1, 2]).filter((spec) => "className" in spec && spec.className === "mbox-plain-marker-hide"),
+    ).toEqual([]);
   });
 
   it("hides every marker syntax range outside active raw syntax lines", () => {

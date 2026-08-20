@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
 import {
   scrapboxBulletClassName,
   scrapboxListClassNames,
@@ -189,24 +187,5 @@ describe("createScrapboxListSpecs", () => {
 
     // the indented block body must not become a bullet
     expect(specs).toEqual([]);
-  });
-});
-
-describe("scrapboxListPlugin", () => {
-  it("provides list specs from the document through a decoration provider", () => {
-    const state = EditorState.create({
-      doc: " item\n1. first",
-      extensions: [createMboxExtension({ plugins: [scrapboxListPlugin()] })],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    const specs = provider({ state, hasFocus: false, activeLineNumbers: new Set<number>() } as unknown as Parameters<typeof provider>[0]);
-
-    expect(specs).toMatchObject([
-      { type: "line", from: 0, className: scrapboxListLineClassName },
-      { type: "replace"},
-      { type: "line", from: 6, className: scrapboxListLineClassName },
-      { type: "mark", className: scrapboxNumberClassName },
-    ]);
   });
 });

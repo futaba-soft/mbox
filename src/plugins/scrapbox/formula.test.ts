@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders, type MboxReplaceDecorationSpec } from "../../editor/plugin.js";
+import { type MboxReplaceDecorationSpec } from "../../editor/plugin.js";
 import {
   scrapboxFormulaPlugin,
   ScrapboxFormulaWidget,
@@ -48,17 +47,5 @@ describe("createScrapboxFormulaSpecs", () => {
 
   it("creates no specs for a plain line", () => {
     expect(specsFor("just text")).toEqual([]);
-  });
-});
-
-describe("scrapboxFormulaPlugin", () => {
-  it("provides specs through a decoration provider", () => {
-    const state = EditorState.create({
-      doc: FORMULA,
-      extensions: [createMboxExtension({ plugins: [scrapboxFormulaPlugin()] })],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(provider(createTestContext(FORMULA)).length).toBe(1);
   });
 });

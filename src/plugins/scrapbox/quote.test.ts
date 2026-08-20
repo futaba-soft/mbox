@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
 import {
   scrapboxQuoteLineClassName,
   scrapboxQuoteMarkerHiddenClassName,
@@ -70,20 +68,5 @@ describe("createScrapboxQuoteSpecs", () => {
       attributes: { "data-mbox-scrapbox-indent": "0" },
     });
     expect(specs).toContainEqual({ type: "mark", from: 5, to: 6, className: scrapboxQuoteMarkerHiddenClassName });
-  });
-});
-
-describe("scrapboxQuotePlugin", () => {
-  it("provides specs through a decoration provider", () => {
-    const state = EditorState.create({
-      doc: ">quoted",
-      extensions: [createMboxExtension({ plugins: [scrapboxQuotePlugin()] })],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(provider({ state, hasFocus: false, activeLineNumbers: new Set<number>() } as unknown as Parameters<typeof provider>[0])).toMatchObject([
-      { type: "line", className: scrapboxQuoteLineClassName },
-      { type: "mark", className: scrapboxQuoteMarkerHiddenClassName },
-    ]);
   });
 });

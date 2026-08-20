@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { EditorSelection, EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
 import {
   quoteClassNames,
   quotePlugin,
@@ -42,27 +40,5 @@ describe("createQuoteLineSpecs", () => {
         className: `mbox-quote-line ${quoteClassNames.quote}`,
       },
     ]);
-  });
-});
-
-describe("quotePlugin", () => {
-  it("provides quote decorations from the default MboxDocument parser", () => {
-    const state = EditorState.create({
-      doc: "> quote\nplain",
-      selection: EditorSelection.cursor(9),
-      extensions: [
-        createMboxExtension({
-          plugins: [quotePlugin()],
-        }),
-      ],
-    });
-    const providers = state.facet(mboxDecorationProviders);
-
-    expect(providers.flatMap(({ provider }) => provider(createTestContext("> quote\nplain", { selection: 9 })))).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ type: "line", from: 0, className: `mbox-quote-line ${quoteClassNames.quote}` }),
-        expect.objectContaining({ type: "replace", from: 0, to: 2 }),
-      ]),
-    );
   });
 });

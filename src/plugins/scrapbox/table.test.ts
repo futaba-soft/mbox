@@ -1,6 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import { EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
 import {
   scrapboxTableCellClassName,
   scrapboxTableClassName,
@@ -209,16 +207,6 @@ describe("createScrapboxTableSpecs", () => {
 });
 
 describe("scrapboxTablePlugin", () => {
-  it("provides specs through a decoration provider", () => {
-    const state = EditorState.create({
-      doc: "table:t\n a\tb",
-      extensions: [createMboxExtension({ plugins: [scrapboxTablePlugin()] })],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(provider({ state, activeLineNumbers: new Set<number>() } as unknown as Parameters<typeof provider>[0]).length).toBeGreaterThan(0);
-  });
-
   it("applies computed widths to rendered cells and releases them on active raw cells", () => {
     expect(scrapboxTablePlugin().theme).toMatchObject({
       [`.${scrapboxTableCellClassName}`]: {

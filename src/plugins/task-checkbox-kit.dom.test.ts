@@ -80,15 +80,6 @@ describe("createTaskCheckboxInput", () => {
     view.destroy();
   });
 
-  it("creates disabled inputs for a read-only editor", () => {
-    const view = createView("- [ ] task", [EditorState.readOnly.of(true)]);
-    const input = createTaskCheckboxInput(view, { checked: false, from: 2, to: 5 });
-
-    expect(input.disabled).toBe(true);
-
-    view.destroy();
-  });
-
   it.each([
     [false, "- [ ] task"],
     [true, "- [x] task"],

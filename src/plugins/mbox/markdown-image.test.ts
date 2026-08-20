@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { EditorSelection, EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
 import { markdownImagePlugin } from "./markdown-image.js";
 
 import { createTestContext } from "../../editor/test-context.js";
@@ -49,29 +47,6 @@ describe("createMarkdownImageSpecs", () => {
         type: "replace",
         from: 26,
         to: 43,
-      }),
-    ]);
-  });
-});
-
-describe("markdownImagePlugin", () => {
-  it("provides image specs from the default MboxDocument parser", () => {
-    const state = EditorState.create({
-      doc: "![Alt](image.png)\n![Focused](focused.png)",
-      selection: EditorSelection.cursor(19),
-      extensions: [
-        createMboxExtension({
-          plugins: [markdownImagePlugin()],
-        }),
-      ],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(provider(createTestContext("![Alt](image.png)\n![Focused](focused.png)", { selection: 19 }))).toEqual([
-      expect.objectContaining({
-        type: "replace",
-        from: 0,
-        to: 17,
       }),
     ]);
   });

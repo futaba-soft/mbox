@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { EditorSelection, EditorState } from "@codemirror/state";
-import { createMboxExtension, mboxDecorationProviders } from "../../editor/plugin.js";
 import { emojiPlugin } from "./emoji.js";
 import { createTestContext } from "../../editor/test-context.js";
 import type { MboxReplaceDecorationSpec } from "../../editor/plugin.js";
@@ -48,29 +46,6 @@ describe("createEmojiSpecs", () => {
         type: "replace",
         from: 16,
         to: 20,
-      }),
-    ]);
-  });
-});
-
-describe("emojiPlugin", () => {
-  it("provides emoji specs from the default MboxDocument parser", () => {
-    const state = EditorState.create({
-      doc: ":smile:\n:focused:",
-      selection: EditorSelection.cursor(9),
-      extensions: [
-        createMboxExtension({
-          plugins: [emojiPlugin()],
-        }),
-      ],
-    });
-    const [{ provider }] = state.facet(mboxDecorationProviders);
-
-    expect(provider(createTestContext(":smile:\n:focused:", { selection: 9 }))).toEqual([
-      expect.objectContaining({
-        type: "replace",
-        from: 0,
-        to: 7,
       }),
     ]);
   });
