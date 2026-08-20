@@ -1,18 +1,7 @@
-import {
-  autocompletion,
-  closeCompletion,
-  completionKeymap,
-  completionStatus,
-  insertCompletionText,
-  moveCompletionSelection,
-  pickedCompletion,
-  type Completion,
-  type CompletionContext,
-  type CompletionResult,
-} from "@codemirror/autocomplete";
+import type { Completion, CompletionContext, CompletionResult } from "@codemirror/autocomplete";
 import type { EditorState } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
-import type { MboxPlugin, MboxThemeSpec } from "../../editor/plugin.js";
+import type { MboxPlugin } from "../../editor/plugin.js";
+import { createCompletionKitPlugin, type CompletionKitPreviewReplacement } from "../completion-kit.js";
 import { getScrapboxDocumentFromState } from "./parser-cache.js";
 import { scrapboxBlockLineNumbers } from "./visible-lines.js";
 
@@ -63,25 +52,6 @@ export interface ScrapboxActiveToken {
 interface ScrapboxCompletionOption extends Completion {
   iconUrl?: string;
 }
-
-const completionTheme: MboxThemeSpec = {
-  [`.cm-tooltip-autocomplete ul li.${scrapboxCompletionOptionWithPreviewClassName}`]: {
-    alignItems: "center",
-    display: "flex",
-    gap: "8px",
-  },
-  [`.${scrapboxCompletionPreviewClassName}`]: {
-    display: "inline-flex",
-    flex: "0 0 auto",
-    marginLeft: "auto",
-  },
-  [`.${scrapboxCompletionPreviewImageClassName}`]: {
-    borderRadius: "2px",
-    width: "24px",
-    height: "24px",
-    objectFit: "contain",
-  },
-};
 
 // Inside `[`, up to the caret, with no bracket in between — a page-link token.
 const bracketBeforeRegExp = /\[[^[\]]*$/;
@@ -161,59 +131,18 @@ export function createScrapboxCompletionSource(
   };
 }
 
-function renderCompletionPreview(
-  completion: Completion,
-  _state: EditorState,
-  view?: EditorView,
-): HTMLElement | null {
-  const { iconUrl } = completion as ScrapboxCompletionOption;
-  if (!iconUrl) return null;
-
-  const preview = document.createElement("span");
-  preview.className = scrapboxCompletionPreviewClassName;
-
-  const image = document.createElement("img");
-  image.className = scrapboxCompletionPreviewImageClassName;
-  image.src = iconUrl;
-  image.alt = "";
-  image.setAttribute("aria-hidden", "true");
-  image.addEventListener("mousedown", (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-
-    const currentView = view ?? EditorView.findFromDOM(preview);
-    if (!currentView) return;
-
-    const head = currentView.state.selection.main.head;
-    const line = currentView.state.doc.lineAt(head);
-    const token = findScrapboxActiveToken(line.text, head - line.from);
-    if (token?.kind !== "bracket") return;
-
-    currentView.dispatch({
-      ...insertCompletionText(
-        currentView.state,
-        iconApply(completion.label),
-        line.from + token.from,
-        line.from + token.to,
-      ),
-      annotations: pickedCompletion.of(completion),
-    });
-    closeCompletion(currentView);
-  });
-  preview.appendChild(image);
-
-  return preview;
-}
-
-function completionOptionClass(completion: Completion): string {
-  const { iconUrl } = completion as ScrapboxCompletionOption;
-  return iconUrl
-    ? `${scrapboxCompletionOptionClassName} ${scrapboxCompletionOptionWithPreviewClassName}`
-    : scrapboxCompletionOptionClassName;
-}
-
-function runCompletionTab(view: EditorView, forward: boolean): boolean {
-  return moveCompletionSelection(forward)(view) || completionStatus(view.state) !== null;
+/**
+ * A press on a candidate's icon preview inserts the ICON notation instead of
+ * the page link, when the caret sits in a bracket token. Pure by design: the
+ * completion kit owns the event and dispatch mechanics, this function only
+ * computes the edit from the state at press time.
+ */
+function iconPreviewReplacement(completion: Completion, state: EditorState): CompletionKitPreviewReplacement | null {
+  const head = state.selection.main.head;
+  const line = state.doc.lineAt(head);
+  const token = findScrapboxActiveToken(line.text, head - line.from);
+  if (token?.kind !== "bracket") return null;
+  return { from: line.from + token.from, to: line.from + token.to, insert: iconApply(completion.label) };
 }
 
 /**
@@ -223,22 +152,9 @@ function runCompletionTab(view: EditorView, forward: boolean): boolean {
  */
 export function scrapboxCompletePlugin(options: ScrapboxCompletePluginOptions = {}): MboxPlugin {
   const { recommend } = options;
-  return {
-    extensions: recommend
-      ? [
-          autocompletion({
-            icons: false,
-            override: [createScrapboxCompletionSource(recommend)],
-            addToOptions: [{ position: 90, render: renderCompletionPreview }],
-            optionClass: completionOptionClass,
-          }),
-        ]
-      : [],
-    keymap: [
-      { key: "Tab", run: (view) => runCompletionTab(view, true) },
-      { key: "Shift-Tab", run: (view) => runCompletionTab(view, false) },
-      ...completionKeymap,
-    ],
-    theme: completionTheme,
-  };
+  return createCompletionKitPlugin({
+    classNames: scrapboxCompletionClassNames,
+    source: recommend ? createScrapboxCompletionSource(recommend) : undefined,
+    previewReplacement: iconPreviewReplacement,
+  });
 }

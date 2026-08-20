@@ -1,15 +1,7 @@
-import {
-  autocompletion,
-  completionKeymap,
-  completionStatus,
-  moveCompletionSelection,
-  type Completion,
-  type CompletionContext,
-  type CompletionResult,
-} from "@codemirror/autocomplete";
-import type { EditorView } from "@codemirror/view";
+import type { Completion, CompletionContext, CompletionResult } from "@codemirror/autocomplete";
 import type { EditorState } from "@codemirror/state";
-import type { MboxPlugin, MboxThemeSpec } from "../../editor/plugin.js";
+import type { MboxPlugin } from "../../editor/plugin.js";
+import { createCompletionKitPlugin } from "../completion-kit.js";
 import { getMboxDocumentFromState } from "./parser-cache.js";
 
 export const completionOptionClassName = "mbox-completion-option";
@@ -51,25 +43,6 @@ interface MboxCompletionOption extends Completion {
 }
 
 const bracketBeforeRegExp = /\[[^[\]]*$/;
-
-const completionTheme: MboxThemeSpec = {
-  [`.cm-tooltip-autocomplete ul li.${completionOptionWithPreviewClassName}`]: {
-    alignItems: "center",
-    display: "flex",
-    gap: "8px",
-  },
-  [`.${completionPreviewClassName}`]: {
-    display: "inline-flex",
-    flex: "0 0 auto",
-    marginLeft: "auto",
-  },
-  [`.${completionPreviewImageClassName}`]: {
-    borderRadius: "2px",
-    width: "24px",
-    height: "24px",
-    objectFit: "contain",
-  },
-};
 
 export function findMboxActiveToken(lineText: string, cursorCh: number): MboxActiveToken | null {
   const before = lineText.slice(0, cursorCh);
@@ -116,28 +89,6 @@ export function createMboxCompletionSource(
   };
 }
 
-function renderCompletionPreview(completion: Completion): HTMLElement | null {
-  const { iconUrl } = completion as MboxCompletionOption;
-  if (!iconUrl) return null;
-
-  const preview = document.createElement("span");
-  preview.className = completionPreviewClassName;
-
-  const image = document.createElement("img");
-  image.className = completionPreviewImageClassName;
-  image.src = iconUrl;
-  image.alt = "";
-  image.setAttribute("aria-hidden", "true");
-  preview.appendChild(image);
-
-  return preview;
-}
-
-function completionOptionClass(completion: Completion): string {
-  const { iconUrl } = completion as MboxCompletionOption;
-  return iconUrl ? `${completionOptionClassName} ${completionOptionWithPreviewClassName}` : completionOptionClassName;
-}
-
 function isCompletionSuppressedLine(state: EditorState, lineNumber: number): boolean {
   const document = getMboxDocumentFromState(state);
   return document.blocks.some((block) => {
@@ -151,28 +102,10 @@ function isCompletionSuppressedLine(state: EditorState, lineNumber: number): boo
   });
 }
 
-function runCompletionTab(view: EditorView, forward: boolean): boolean {
-  return moveCompletionSelection(forward)(view) || completionStatus(view.state) !== null;
-}
-
 export function mboxCompletePlugin(options: MboxCompletePluginOptions = {}): MboxPlugin {
   const { recommend } = options;
-  return {
-    extensions: recommend
-      ? [
-          autocompletion({
-            icons: false,
-            override: [createMboxCompletionSource(recommend)],
-            addToOptions: [{ position: 90, render: renderCompletionPreview }],
-            optionClass: completionOptionClass,
-          }),
-        ]
-      : [],
-    keymap: [
-      { key: "Tab", run: (view) => runCompletionTab(view, true) },
-      { key: "Shift-Tab", run: (view) => runCompletionTab(view, false) },
-      ...completionKeymap,
-    ],
-    theme: completionTheme,
-  };
+  return createCompletionKitPlugin({
+    classNames: completionClassNames,
+    source: recommend ? createMboxCompletionSource(recommend) : undefined,
+  });
 }
