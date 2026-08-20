@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { EditorState, Prec } from "@codemirror/state";
 import { WidgetType, type EditorView } from "@codemirror/view";
 import { createEditorState, createEditorView } from "./create-editor.js";
-import { createMboxExtension, mboxDecorationProviders } from "./plugin.js";
+import { createMboxExtension } from "./plugin.js";
 import { createImageKitSpecs } from "../plugins/image-kit.js";
 import { gfmPlugins } from "../plugins/gfm/index.js";
 import { gfmTablePlugin } from "../plugins/gfm/table.js";
@@ -464,25 +464,6 @@ describe("createMboxExtension", () => {
     withEditorView(loweringState, () => expect(loweringError).toHaveBeenCalledWith(expect.objectContaining({ phase: "lowering", pluginName: undefined, pluginIndex: 1 })));
   });
 
-  it("leaves direct facet registration without provenance while rendering and reporting both failure phases", () => {
-    const thrown = new Error("direct provider failed");
-    const onDecorationError = vi.fn();
-    const state = createEditorState({
-      doc: "ab",
-      extensions: [
-        createMboxExtension({ onDecorationError }),
-        mboxDecorationProviders.of({ provider: () => [{ from: 0, to: 2, className: "direct-good" }, { type: "mark", from: 1, to: 0, className: "direct-broken" }] }),
-        mboxDecorationProviders.of({ provider: () => { throw thrown; } }),
-      ],
-    });
-
-    withEditorView(state, ({ parent }) => {
-      expect(parent.querySelector(".direct-good")?.textContent).toBe("ab");
-      expect(onDecorationError).toHaveBeenCalledWith(expect.objectContaining({ phase: "lowering", pluginName: undefined, pluginIndex: undefined }));
-      expect(onDecorationError).toHaveBeenCalledWith({ phase: "provider", error: thrown, pluginName: undefined, pluginIndex: undefined });
-    });
-  });
-
   it("preserves the order of overlapping decorations from multiple providers", () => {
     const state = createEditorState({
       doc: "ab",
@@ -597,31 +578,16 @@ describe("createMboxExtension", () => {
     });
   });
 
-  it("connects context decoration providers registered directly through the facet", () => {
+  it("does not render a plugin's decorations twice when the mbox extension is installed twice", () => {
     const state = createEditorState({
       doc: "ab",
       extensions: [
-        createMboxExtension(),
-        mboxDecorationProviders.of({
-          provider: (context) => [{ from: 0, to: context.state.doc.length, className: "mbox-direct-context-decoration" }],
+        createMboxExtension({
+          plugins: [
+            { decorations: (context) => [{ from: 0, to: context.state.doc.length, className: "mbox-shared-context-decoration" }] },
+          ],
         }),
-      ],
-    });
-
-    withEditorView(state, ({ parent }) => {
-      expect(parent.querySelector(".mbox-direct-context-decoration")?.textContent).toBe("ab");
-    });
-  });
-
-  it("does not render facet context decorations twice when the mbox extension is installed twice", () => {
-    const state = createEditorState({
-      doc: "ab",
-      extensions: [
         createMboxExtension(),
-        createMboxExtension(),
-        mboxDecorationProviders.of({
-          provider: (context) => [{ from: 0, to: context.state.doc.length, className: "mbox-shared-context-decoration" }],
-        }),
       ],
     });
 

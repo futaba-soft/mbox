@@ -6,7 +6,6 @@ import { createEditorState } from "../src/editor/create-editor";
 import { getActiveLineNumbersFromView } from "../src/editor/focused-line";
 import {
   createMboxExtension,
-  mboxDecorationProviders,
   type MboxDecorationContext,
   type MboxPlugin,
 } from "../src/editor/plugin";
@@ -222,29 +221,29 @@ function getDocumentPositions(doc: string) {
 
 type BenchState = EditorState;
 
-function runDecorationProviders(state: BenchState, hasFocus = false): number {
-  const providers = state.facet(mboxDecorationProviders);
+function runDecorationProviders(state: BenchState, plugins: MboxPlugin[], hasFocus = false): number {
   const context: MboxDecorationContext = {
     state,
     activeLineNumbers: getActiveLineNumbersFromView({ state, hasFocus }),
   };
-  return providers.reduce((count, { provider }) => count + provider(context).length, 0);
+  return plugins.reduce((count, plugin) => count + (plugin.decorations?.(context).length ?? 0), 0);
 }
 
 function applyTransaction(state: BenchState, spec: TransactionSpec): BenchState {
   return state.update(spec).state;
 }
 
-function applyTransactionAndDecorate(state: BenchState, spec: TransactionSpec, hasFocus = true): number {
+function applyTransactionAndDecorate(state: BenchState, plugins: MboxPlugin[], spec: TransactionSpec, hasFocus = true): number {
   const nextState = applyTransaction(state, spec);
-  return runDecorationProviders(nextState, hasFocus);
+  return runDecorationProviders(nextState, plugins, hasFocus);
 }
 
 function benchmarkNotation(notation: Notation, lineCount: number): void {
   const doc = createSyntheticDocument(notation.patterns, lineCount);
+  const plugins = notation.plugins();
   const state = createEditorState({
     doc,
-    extensions: [createMboxExtension({ plugins: notation.plugins() })],
+    extensions: [createMboxExtension({ plugins })],
   });
   const positions = getDocumentPositions(doc);
 
@@ -254,7 +253,7 @@ function benchmarkNotation(notation: Notation, lineCount: number): void {
   );
   printMeasurement(
     lineCount,
-    measure(`${notation.name} decorations`, () => runDecorationProviders(state)),
+    measure(`${notation.name} decorations`, () => runDecorationProviders(state, plugins)),
   );
   printMeasurement(
     lineCount,
@@ -313,19 +312,19 @@ function benchmarkNotation(notation: Notation, lineCount: number): void {
   printMeasurement(
     lineCount,
     measure(`${notation.name} insert middle + decorations`, () =>
-      applyTransactionAndDecorate(state, { changes: { from: positions.middle, insert: "x" } }),
+      applyTransactionAndDecorate(state, plugins, { changes: { from: positions.middle, insert: "x" } }),
     ),
   );
   printMeasurement(
     lineCount,
     measure(`${notation.name} delete middle + decorations`, () =>
-      applyTransactionAndDecorate(state, { changes: { from: positions.deleteMiddle, to: positions.deleteMiddle + 1 } }),
+      applyTransactionAndDecorate(state, plugins, { changes: { from: positions.deleteMiddle, to: positions.deleteMiddle + 1 } }),
     ),
   );
   printMeasurement(
     lineCount,
     measure(`${notation.name} select middle + decorations`, () =>
-      applyTransactionAndDecorate(state, { selection: { anchor: positions.middle } }),
+      applyTransactionAndDecorate(state, plugins, { selection: { anchor: positions.middle } }),
     ),
   );
 }

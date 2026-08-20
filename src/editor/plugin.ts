@@ -124,7 +124,7 @@ export interface MboxDecorationFirewallRange {
 }
 type MboxDecorationFirewallProvider = (context: MboxDecorationContext) => MboxDecorationFirewallRange[];
 
-export interface MboxDecorationProviderEntry {
+interface MboxDecorationProviderEntry {
   provider: MboxDecorationProvider;
   firewallRanges?: MboxDecorationFirewallProvider;
   pluginName?: string;
@@ -167,7 +167,7 @@ export interface MboxPlugin {
   decorationFirewallRanges?: MboxDecorationFirewallProvider;
 }
 
-export const mboxDecorationProviders = Facet.define<MboxDecorationProviderEntry, MboxDecorationProviderEntry[]>({
+const mboxDecorationProviders = Facet.define<MboxDecorationProviderEntry, MboxDecorationProviderEntry[]>({
   combine: (providers) => [...providers],
 });
 
