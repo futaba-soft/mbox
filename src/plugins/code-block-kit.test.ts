@@ -1,4 +1,4 @@
-import { javascriptLanguage, typescriptLanguage } from "@codemirror/lang-javascript";
+import { javascriptLanguage, jsxLanguage, tsxLanguage, typescriptLanguage } from "@codemirror/lang-javascript";
 import { describe, expect, it } from "vitest";
 import {
   CodeBlockKitCopyButtonWidget,
@@ -48,10 +48,15 @@ describe("getCodeBlockKitLanguage", () => {
   it("resolves a bare language id to its LRLanguage", () => {
     expect(getCodeBlockKitLanguage("ts")).toBe(typescriptLanguage);
     expect(getCodeBlockKitLanguage("typescript")).toBe(typescriptLanguage);
-    expect(getCodeBlockKitLanguage("tsx")).toBe(typescriptLanguage);
     expect(getCodeBlockKitLanguage("js")).toBe(javascriptLanguage);
     expect(getCodeBlockKitLanguage("javascript")).toBe(javascriptLanguage);
-    expect(getCodeBlockKitLanguage("jsx")).toBe(javascriptLanguage);
+  });
+
+  it("resolves jsx and tsx to their JSX-enabled dialects, not the plain parsers", () => {
+    expect(getCodeBlockKitLanguage("jsx")).toBe(jsxLanguage);
+    expect(getCodeBlockKitLanguage("tsx")).toBe(tsxLanguage);
+    expect(getCodeBlockKitLanguage("sample.jsx")).toBe(jsxLanguage);
+    expect(getCodeBlockKitLanguage("sample.tsx")).toBe(tsxLanguage);
   });
 
   it.each(["ts", " ts", "ts ", " ts ", "\tts"])('resolves %j with permitted leading or trailing horizontal whitespace', (infoValue) => {
@@ -99,7 +104,7 @@ describe("getCodeBlockKitLanguageForFileName", () => {
 
   it("resolves a filename containing spaces by its extension", () => {
     expect(getCodeBlockKitLanguageForFileName("my file.js")).toBe(javascriptLanguage);
-    expect(getCodeBlockKitLanguageForFileName("my component.test.tsx")).toBe(typescriptLanguage);
+    expect(getCodeBlockKitLanguageForFileName("my component.test.tsx")).toBe(tsxLanguage);
   });
 
   it("returns null for an unsupported language id, extension, or empty filename", () => {

@@ -1,4 +1,4 @@
-import { javascriptLanguage, typescriptLanguage } from "@codemirror/lang-javascript";
+import { javascriptLanguage, jsxLanguage, tsxLanguage, typescriptLanguage } from "@codemirror/lang-javascript";
 import type { Language, LRLanguage } from "@codemirror/language";
 import { WidgetType } from "@codemirror/view";
 import { classHighlighter, highlightTree } from "@lezer/highlight";
@@ -116,11 +116,17 @@ function resolveCodeBlockKitLanguage(languageId: string | null): LRLanguage | nu
   if (!languageId) {
     return null;
   }
-  if (["js", "javascript", "jsx"].includes(languageId)) {
+  if (["js", "javascript"].includes(languageId)) {
     return javascriptLanguage;
   }
-  if (["ts", "typescript", "tsx"].includes(languageId)) {
+  if (languageId === "jsx") {
+    return jsxLanguage;
+  }
+  if (["ts", "typescript"].includes(languageId)) {
     return typescriptLanguage;
+  }
+  if (languageId === "tsx") {
+    return tsxLanguage;
   }
   return null;
 }
