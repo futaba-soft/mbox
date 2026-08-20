@@ -5,9 +5,20 @@ import type { MboxDocument } from "./types.js";
 import { createInactiveInlineNodeSpecs } from "./inline-visitor.js";
 import { getMboxDocumentFromState } from "./parser-cache.js";
 import { createAnchorElement } from "../inline-notation-kit.js";
-import { isHttpUrl } from "../link-url.js";
 
 export const urlLinkClassName = "mbox-url-link";
+
+// mbox's link-safety policy: only http(s) destinations become anchors. Other
+// notations own their policies (GFM's configurable allowlist, grammar-level
+// matching in Scrapbox/Hatena), so this is a local choice, not shared truth.
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
 
 class URLLinkWidget extends WidgetType {
   constructor(
