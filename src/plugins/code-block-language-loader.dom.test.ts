@@ -4,18 +4,37 @@ import { describe, expect, it, vi } from "vitest";
 import { createCodeBlockKitLanguageLoader } from "./code-block-language-loader.js";
 
 describe("createCodeBlockKitLanguageLoader's extension", () => {
-  it("scans the document for code block info strings and loads their languages automatically", async () => {
-    let infoValues = ["python"];
-    const loader = createCodeBlockKitLanguageLoader(() => infoValues);
+  // These two tests never call ensureLanguageLoaded themselves: the load they
+  // observe can only have been started by the extension's own scan, so
+  // deleting either scan turns exactly one of them red.
+  it("loads a language found by the constructor-time scan alone", async () => {
+    const loader = createCodeBlockKitLanguageLoader(() => ["python"]);
     const parent = document.createElement("div");
     const view = new EditorView({
       parent,
       state: EditorState.create({ doc: "```python\nx = 1\n```", extensions: [loader.extension] }),
     });
 
-    await loader.ensureLanguageLoaded("python");
+    await vi.waitFor(() => {
+      expect(loader.getLanguage("python")).not.toBeNull();
+    });
+    view.destroy();
+  });
 
-    expect(loader.getLanguage("python")).not.toBeNull();
+  it("picks up a language first typed into the document", async () => {
+    const loader = createCodeBlockKitLanguageLoader((state) => (state.doc.toString().includes("```ruby") ? ["ruby"] : []));
+    const parent = document.createElement("div");
+    const view = new EditorView({
+      parent,
+      state: EditorState.create({ doc: "", extensions: [loader.extension] }),
+    });
+    expect(loader.getLanguage("ruby")).toBeNull();
+
+    view.dispatch({ changes: { from: 0, insert: "```ruby\nx = 1\n```" } });
+
+    await vi.waitFor(() => {
+      expect(loader.getLanguage("ruby")).not.toBeNull();
+    });
     view.destroy();
   });
 
