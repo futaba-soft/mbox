@@ -3,7 +3,7 @@ import { WidgetType, type EditorView } from "@codemirror/view";
 import { type MboxDecorationSpec, type MboxPlugin, type MboxThemeSpec } from "../../editor/plugin.js";
 import type { GfmDocument } from "./parser.js";
 import { getGfmDocumentFromState } from "./parser-cache.js";
-import { createTaskCheckboxSlot, updateTaskCheckboxSlot } from "../task-checkbox-kit.js";
+import { createTaskCheckboxSlot, updateTaskCheckboxSlot } from "../task-checkbox-kit/index.js";
 
 // Bullet lists (with GFM task-list checkboxes). Nesting is preserved by the raw
 // leading indentation, which is real document text and stays in the layout; the

@@ -18,7 +18,7 @@ import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
 import type { MboxActiveLineNumbers } from "../../editor/focused-line.js";
 import type { MboxDocument, MboxTableBlock } from "./types.js";
 import { getMboxDocumentFromState } from "./parser-cache.js";
-import { createTableSpecs as createKitTableSpecs, type TableKitClassNames, type TableKitRow } from "../table-kit.js";
+import { createTableSpecs as createKitTableSpecs, type TableKitClassNames, type TableKitRow } from "../table-kit/index.js";
 
 export const tableRenderedClassName = "mbox-table-rendered";
 export const tableRawCellClassName = "mbox-table-raw-cell";

@@ -2,7 +2,7 @@ import { WidgetType } from "@codemirror/view";
 import type { MboxDecorationSpec, MboxPlugin, MboxThemeSpec } from "../../editor/plugin.js";
 import type { MboxActiveLineNumbers } from "../../editor/focused-line.js";
 import { createInactiveInlineNodeSpecs } from "./inline-visitor.js";
-import { createFootnoteRefElement } from "../inline-notation-kit.js";
+import { createFootnoteRefElement } from "../inline-notation-kit/index.js";
 import { getMboxDocumentFromState } from "./parser-cache.js";
 import type { MboxDocument, MboxFootnoteDefinitionBlock } from "./types.js";
 

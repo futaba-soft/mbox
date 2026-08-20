@@ -2,7 +2,7 @@ import { WidgetType } from "@codemirror/view";
 import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
 import type { HatenaDocument } from "./parser.js";
 import { getHatenaDocumentFromState } from "./parser-cache.js";
-import { createInactiveInlineNotationSpecs } from "../inline-notation-kit.js";
+import { createInactiveInlineNotationSpecs } from "../inline-notation-kit/index.js";
 
 // Inline footnotes `((content))`. The notation collects them into a numbered
 // list at the article end, leaving a superscript `*N` reference in the text.

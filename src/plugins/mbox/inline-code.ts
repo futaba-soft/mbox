@@ -2,7 +2,7 @@ import type { MboxActiveLineNumbers } from "../../editor/focused-line.js";
 import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
 import type { MboxDocument } from "./types.js";
 import { createInactiveInlineNodeSpecs } from "./inline-visitor.js";
-import { createInlineStyleKitSpecs } from "../inline-style-kit.js";
+import { createInlineStyleKitSpecs } from "../inline-style-kit/index.js";
 import { getMboxDocumentFromState } from "./parser-cache.js";
 
 export const inlineCodeClassName = "mbox-inline-code";

@@ -16,8 +16,8 @@ import { gfm } from "micromark-extension-gfm";
 import { decodeString } from "micromark-util-decode-string";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import type { Nodes, Parent, Root } from "mdast";
-import { findPipeOffsets } from "../pipe-table-row.js";
-import { trimmedRange } from "../trimmed-range.js";
+import { findPipeOffsets } from "../pipe-table-row/index.js";
+import { trimmedRange } from "../trimmed-range/index.js";
 
 export interface GfmRange {
   from: number;

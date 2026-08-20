@@ -5,8 +5,8 @@ import {
   createCodeBlockKitSegmentedHighlightSpecs,
   getCodeBlockKitLanguage,
   type CodeBlockKitSegment,
-} from "../code-block-kit.js";
-import { createCodeBlockKitHighlightLanguages } from "../code-block-language-loader.js";
+} from "../code-block-kit/index.js";
+import { createCodeBlockKitHighlightLanguages } from "../code-block-kit/language-loader.js";
 import type { HatenaDocument } from "./parser.js";
 import { getHatenaDocumentCacheEntryFromState, getHatenaDocumentFromState } from "./parser-cache.js";
 import { emitLiteralBlockSpecs, hatenaDecorationProvider, literalBlockTheme } from "./shared.js";

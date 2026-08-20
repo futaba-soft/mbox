@@ -25,8 +25,8 @@ import {
   CodeBlockKitCopyButtonWidget as GfmCodeBlockCopyButtonWidget,
   createCodeBlockKitSegmentedHighlightSpecs,
   getCodeBlockKitLanguage,
-} from "../code-block-kit.js";
-import { createCodeBlockKitHighlightLanguages } from "../code-block-language-loader.js";
+} from "../code-block-kit/index.js";
+import { createCodeBlockKitHighlightLanguages } from "../code-block-kit/language-loader.js";
 
 export { GfmCodeBlockCopyButtonWidget };
 

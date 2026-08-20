@@ -1,7 +1,7 @@
 import type { MboxActiveLineNumbers } from "../../editor/focused-line.js";
 import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
 import type { MboxDocument } from "./types.js";
-import { createImageKitSpecs, imageKitTheme } from "../image-kit.js";
+import { createImageKitSpecs, imageKitTheme } from "../image-kit/index.js";
 import { getMboxDocumentFromState } from "./parser-cache.js";
 
 export const markdownImageClassName = "mbox-image";

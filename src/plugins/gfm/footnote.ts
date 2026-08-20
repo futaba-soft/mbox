@@ -3,7 +3,7 @@ import type { EditorState } from "@codemirror/state";
 import type { MboxDecorationSpec, MboxPlugin, MboxThemeSpec } from "../../editor/plugin.js";
 import type { GfmDocument } from "./parser.js";
 import { getGfmDocumentFromState } from "./parser-cache.js";
-import { createFootnoteRefElement, createInactiveInlineNotationSpecs } from "../inline-notation-kit.js";
+import { createFootnoteRefElement, createInactiveInlineNotationSpecs } from "../inline-notation-kit/index.js";
 
 // GFM footnotes, presented the way the original HyperMD presents FOOTREF /
 // FOOTNOTE:

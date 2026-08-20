@@ -1,6 +1,6 @@
 import type { EditorState, TransactionSpec } from "@codemirror/state";
 import type { MboxPlugin } from "../../editor/plugin.js";
-import { bracketPairInputPlugin, createBracketPairTransaction } from "../bracket-pair-kit.js";
+import { bracketPairInputPlugin, createBracketPairTransaction } from "../bracket-pair-kit/index.js";
 
 const mboxBracketPair = { open: "[", close: "]" };
 

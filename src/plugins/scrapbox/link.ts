@@ -6,7 +6,7 @@ import { collectScrapboxInlineNodeResults } from "./inline-walker.js";
 import type { ScrapboxDocument, ScrapboxLine } from "./parser.js";
 import { getScrapboxDocumentFromState } from "./parser-cache.js";
 import { scrapboxLinkSkippedLineNumbers } from "./visible-lines.js";
-import { createAnchorElement } from "../inline-notation-kit.js";
+import { createAnchorElement } from "../inline-notation-kit/index.js";
 
 export const scrapboxLinkClassName = "mbox-scrapbox-link";
 export const scrapboxUrlClassName = "mbox-scrapbox-url";

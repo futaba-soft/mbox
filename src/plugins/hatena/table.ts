@@ -19,7 +19,7 @@
 import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
 import type { HatenaDocument, HatenaTable, HatenaTableRow } from "./parser.js";
 import { hatenaDecorationProvider } from "./shared.js";
-import { createTableSpecs, type TableKitCell, type TableKitClassNames, type TableKitRow } from "../table-kit.js";
+import { createTableSpecs, type TableKitCell, type TableKitClassNames, type TableKitRow } from "../table-kit/index.js";
 
 export const hatenaTableRenderedClassName = "mbox-hatena-table-rendered";
 export const hatenaTableRawCellClassName = "mbox-hatena-table-raw-cell";

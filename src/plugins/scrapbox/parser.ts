@@ -1,5 +1,5 @@
 import { parseScrapboxLineInline, type ScrapboxInlineNode } from "./inline.js";
-import { createLogicalLines } from "../logical-lines.js";
+import { createLogicalLines } from "../logical-lines/index.js";
 
 export interface ScrapboxRange {
   from: number;

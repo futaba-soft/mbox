@@ -214,4 +214,4 @@ export interface MboxBlockParseResult {
 }
 
 export type MboxBlockParser = (context: MboxBlockParserContext) => MboxBlockParseResult | null;
-import type { LogicalLine } from "../logical-lines.js";
+import type { LogicalLine } from "../logical-lines/index.js";

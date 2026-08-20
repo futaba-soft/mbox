@@ -2,7 +2,7 @@ import { WidgetType } from "@codemirror/view";
 import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
 import type { HatenaDocument, HatenaLinkKind } from "./parser.js";
 import { getHatenaDocumentFromState } from "./parser-cache.js";
-import { createAnchorElement, createInactiveInlineNotationSpecs } from "../inline-notation-kit.js";
+import { createAnchorElement, createInactiveInlineNotationSpecs } from "../inline-notation-kit/index.js";
 
 // Inline links render as anchors on inactive lines and stay raw text on active
 // ones — the same reveal pattern as the other markers, with the hidden text

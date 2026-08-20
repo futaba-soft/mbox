@@ -4,7 +4,7 @@ import type { MboxActiveLineNumbers } from "../../editor/focused-line.js";
 import { createContentMarkSpec, type MboxDecorationSpec, type MboxPlugin, type MboxThemeSpec } from "../../editor/plugin.js";
 import type { MboxDocument } from "./types.js";
 import { getMboxDocumentFromState } from "./parser-cache.js";
-import { createTaskCheckboxSlot, updateTaskCheckboxSlot } from "../task-checkbox-kit.js";
+import { createTaskCheckboxSlot, updateTaskCheckboxSlot } from "../task-checkbox-kit/index.js";
 
 const taskListIndentClassName = "mbox-task-list-indent";
 const taskListContentClassName = "mbox-task-list-content";

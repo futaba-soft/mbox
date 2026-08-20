@@ -1,7 +1,7 @@
 import type { Completion, CompletionContext, CompletionResult } from "@codemirror/autocomplete";
 import type { EditorState } from "@codemirror/state";
 import type { MboxPlugin } from "../../editor/plugin.js";
-import { createCompletionKitPlugin, type CompletionKitPreviewReplacement } from "../completion-kit.js";
+import { createCompletionKitPlugin, type CompletionKitPreviewReplacement } from "../completion-kit/index.js";
 import { getScrapboxDocumentFromState } from "./parser-cache.js";
 import { scrapboxBlockLineNumbers } from "./visible-lines.js";
 

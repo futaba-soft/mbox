@@ -1,7 +1,7 @@
 import type { Completion, CompletionContext, CompletionResult } from "@codemirror/autocomplete";
 import type { EditorState } from "@codemirror/state";
 import type { MboxPlugin } from "../../editor/plugin.js";
-import { createCompletionKitPlugin } from "../completion-kit.js";
+import { createCompletionKitPlugin } from "../completion-kit/index.js";
 import { getMboxDocumentFromState } from "./parser-cache.js";
 
 export const completionOptionClassName = "mbox-completion-option";

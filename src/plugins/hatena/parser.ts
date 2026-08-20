@@ -22,9 +22,9 @@
 // on them, so every per-line rendering plugin naturally produces no specs for
 // them and the raw literal text stays untouched.
 
-import { findPipeOffsets } from "../pipe-table-row.js";
-import { createLogicalLines, type LogicalLine } from "../logical-lines.js";
-import { trimmedRange } from "../trimmed-range.js";
+import { findPipeOffsets } from "../pipe-table-row/index.js";
+import { createLogicalLines, type LogicalLine } from "../logical-lines/index.js";
+import { trimmedRange } from "../trimmed-range/index.js";
 
 export interface HatenaRange {
   from: number;

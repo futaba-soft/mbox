@@ -3,7 +3,7 @@ import { performance } from "node:perf_hooks";
 import { LanguageDescription, type Language } from "@codemirror/language";
 import { languages as codeMirrorLanguages } from "@codemirror/language-data";
 
-import { createCodeBlockKitHighlightSpecs } from "../src/plugins/code-block-kit";
+import { createCodeBlockKitHighlightSpecs } from "../src/plugins/code-block-kit/index";
 import type { MboxDecorationSpec, MboxMarkDecorationSpec } from "../src/editor/plugin";
 
 // Measures the cost of highlighting Scrapbox inline code spans (`` `...` ``)

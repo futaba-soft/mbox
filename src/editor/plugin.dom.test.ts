@@ -3,7 +3,7 @@ import { EditorState, Prec } from "@codemirror/state";
 import { WidgetType, type EditorView } from "@codemirror/view";
 import { createEditorState, createEditorView } from "./create-editor.js";
 import { createMboxExtension } from "./plugin.js";
-import { createImageKitSpecs } from "../plugins/image-kit.js";
+import { createImageKitSpecs } from "../plugins/image-kit/index.js";
 import { gfmPlugins } from "../plugins/gfm/index.js";
 import { gfmTablePlugin } from "../plugins/gfm/table.js";
 import type { MboxDecorationContext, MboxDecorationSpec, MboxPlugin } from "./plugin.js";

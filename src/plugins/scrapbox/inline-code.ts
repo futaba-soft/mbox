@@ -1,5 +1,5 @@
 import type { MboxPlugin } from "../../editor/plugin.js";
-import { bracketPairInputPlugin } from "../bracket-pair-kit.js";
+import { bracketPairInputPlugin } from "../bracket-pair-kit/index.js";
 
 const scrapboxInlineCodePair = { open: "`", close: "`", requireNonEmptySelection: true };
 

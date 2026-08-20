@@ -4,7 +4,7 @@ import { WidgetType } from "@codemirror/view";
 import type { MboxDocument } from "./types.js";
 import { createInactiveInlineNodeSpecs } from "./inline-visitor.js";
 import { getMboxDocumentFromState } from "./parser-cache.js";
-import { createAnchorElement } from "../inline-notation-kit.js";
+import { createAnchorElement } from "../inline-notation-kit/index.js";
 
 export const pageLinkClassName = "mbox-page-link";
 export const iconClassName = "mbox-icon";

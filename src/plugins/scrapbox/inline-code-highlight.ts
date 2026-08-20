@@ -1,7 +1,7 @@
 import { ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type { Extension } from "@codemirror/state";
-import { createCodeBlockKitHighlightSpecs } from "../code-block-kit.js";
-import { createCodeBlockKitLanguageLoader } from "../code-block-language-loader.js";
+import { createCodeBlockKitHighlightSpecs } from "../code-block-kit/index.js";
+import { createCodeBlockKitLanguageLoader } from "../code-block-kit/language-loader.js";
 import type { MboxDecorationSpec, MboxMarkDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
 import type { ScrapboxInlineNode } from "./inline.js";
 import { collectScrapboxInlineNodeResults } from "./inline-walker.js";

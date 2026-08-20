@@ -1,7 +1,7 @@
 import { WidgetType } from "@codemirror/view";
 import type { Text } from "@codemirror/state";
 import type { MboxDecorationSpec, MboxPlugin, MboxThemeSpec } from "../../editor/plugin.js";
-import { populateMathElement, visuallyHiddenSourceTheme } from "../math-kit.js";
+import { populateMathElement, visuallyHiddenSourceTheme } from "../math-kit/index.js";
 import { isGfmMathFence, type GfmCodeBlock, type GfmDocument, type GfmInlineMath } from "./parser.js";
 import { getGfmDocumentFromState } from "./parser-cache.js";
 import { isLineSpanActive } from "./active-lines.js";

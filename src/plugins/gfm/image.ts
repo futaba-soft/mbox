@@ -1,6 +1,6 @@
 import { Facet } from "@codemirror/state";
 import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
-import { createImageKitSpecs, imageKitTheme } from "../image-kit.js";
+import { createImageKitSpecs, imageKitTheme } from "../image-kit/index.js";
 import type { GfmDocument } from "./parser.js";
 import { getGfmDocumentFromState } from "./parser-cache.js";
 

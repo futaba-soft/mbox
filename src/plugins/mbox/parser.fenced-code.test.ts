@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseMboxDocument } from "./parser.js";
-import { getCodeBlockKitLanguage } from "../code-block-kit.js";
+import { getCodeBlockKitLanguage } from "../code-block-kit/index.js";
 
 describe("parseMboxDocument (fenced-code)", () => {
   describe("fenced-code", () => {

@@ -1,5 +1,5 @@
 import type { MboxDecorationSpec, MboxPlugin, MboxThemeSpec } from "../../editor/plugin.js";
-import { createInlineStyleKitSpecs } from "../inline-style-kit.js";
+import { createInlineStyleKitSpecs } from "../inline-style-kit/index.js";
 import type { GfmDocument, GfmInlineStyleType } from "./parser.js";
 import { getGfmDocumentFromState } from "./parser-cache.js";
 import { isLineSpanActive } from "./active-lines.js";

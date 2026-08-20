@@ -5,9 +5,9 @@ import type {
   MboxInlineNode,
   MboxTableRow,
 } from "./types.js";
-import { findPipeOffsets } from "../pipe-table-row.js";
-import { createLogicalLines, type LogicalLine } from "../logical-lines.js";
-import { trimmedRange } from "../trimmed-range.js";
+import { findPipeOffsets } from "../pipe-table-row/index.js";
+import { createLogicalLines, type LogicalLine } from "../logical-lines/index.js";
+import { trimmedRange } from "../trimmed-range/index.js";
 
 export function parseMboxDocument(input: string): MboxDocument {
   if (input.length === 0) {

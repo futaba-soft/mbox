@@ -16,7 +16,7 @@ import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
 import { gfmImageClassNames, gfmImageInternalClassNames, gfmImagePreviewEnabled } from "./image.js";
 import type { GfmDocument, GfmTable } from "./parser.js";
 import { getGfmDocumentFromState } from "./parser-cache.js";
-import { createTableSpecs, type TableKitClassNames, type TableKitRow } from "../table-kit.js";
+import { createTableSpecs, type TableKitClassNames, type TableKitRow } from "../table-kit/index.js";
 
 export const gfmTableRenderedClassName = "mbox-gfm-table-rendered";
 export const gfmTableRawCellClassName = "mbox-gfm-table-raw-cell";

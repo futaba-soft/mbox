@@ -9,7 +9,7 @@ import {
   type ImageKitImage,
   type ImageKitInfo,
   type ImageKitWidgetFactories,
-} from "../image-kit.js";
+} from "../image-kit/index.js";
 import type { ScrapboxInlineNode } from "./inline.js";
 import { collectScrapboxInlineNodeResults } from "./inline-walker.js";
 import type { ScrapboxDocument } from "./parser.js";

@@ -2,8 +2,8 @@ import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
 import type { ScrapboxDocument, ScrapboxTableBlock } from "./parser.js";
 import { getScrapboxDocumentCacheEntryFromState } from "./parser-cache.js";
 import { projectScrapboxLinkDisplayValue } from "./link.js";
-import { trimmedRange } from "../trimmed-range.js";
-import { createTableSpecs, type TableKitCell, type TableKitClassNames, type TableKitRow } from "../table-kit.js";
+import { trimmedRange } from "../trimmed-range/index.js";
+import { createTableSpecs, type TableKitCell, type TableKitClassNames, type TableKitRow } from "../table-kit/index.js";
 
 export const scrapboxTableClassName = "mbox-scrapbox-table";
 export const scrapboxTableOpenerClassName = "mbox-scrapbox-table-opener";

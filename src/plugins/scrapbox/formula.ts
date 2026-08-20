@@ -1,6 +1,6 @@
 import { WidgetType } from "@codemirror/view";
 import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
-import { populateMathElement, visuallyHiddenSourceTheme } from "../math-kit.js";
+import { populateMathElement, visuallyHiddenSourceTheme } from "../math-kit/index.js";
 import type { MboxActiveLineNumbers } from "../../editor/focused-line.js";
 import type { ScrapboxInlineNode } from "./inline.js";
 import { collectScrapboxInlineNodeResults } from "./inline-walker.js";

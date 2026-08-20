@@ -145,7 +145,7 @@ export type {
 // notation image widgets (ScrapboxImageWidget etc.) extend these, so they are
 // part of the reachable type surface even though the rest of the kit stays
 // internal.
-export { ImageKitMeasureWidget, ImageKitPreviewWidget, ImageKitTokenWidget } from "./plugins/image-kit.js";
-export type { ImageKitClassNames, ImageKitImage, ImageKitMeasureClassNames } from "./plugins/image-kit.js";
+export { ImageKitMeasureWidget, ImageKitPreviewWidget, ImageKitTokenWidget } from "./plugins/image-kit/index.js";
+export type { ImageKitClassNames, ImageKitImage, ImageKitMeasureClassNames } from "./plugins/image-kit/index.js";
 
 export { mboxDefaultPresentationTheme, mboxDefaultPresentationThemeSpec } from "./themes/default-presentation.js";

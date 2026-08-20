@@ -6,7 +6,7 @@ import type { GfmDocument, GfmLinkLabelNode } from "./parser.js";
 import { getGfmDocumentFromState } from "./parser-cache.js";
 import { gfmInlineCodeClassName } from "./inline-code.js";
 import { gfmInlineClassNames } from "./inline.js";
-import { createAnchorElement, createInactiveInlineNotationSpecs } from "../inline-notation-kit.js";
+import { createAnchorElement, createInactiveInlineNotationSpecs } from "../inline-notation-kit/index.js";
 import { isLineSpanActive } from "./active-lines.js";
 
 // Markdown links `[text](url)` and GFM autolinks (`www.` / bare URL). Both render

@@ -4,7 +4,7 @@ import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
 import type { MboxDocument } from "./types.js";
 import { createInactiveInlineNodeSpecs } from "./inline-visitor.js";
 import { getMboxDocumentFromState } from "./parser-cache.js";
-import { createAnchorElement } from "../inline-notation-kit.js";
+import { createAnchorElement } from "../inline-notation-kit/index.js";
 
 export const urlLinkClassName = "mbox-url-link";
 
