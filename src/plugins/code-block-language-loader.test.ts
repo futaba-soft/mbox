@@ -75,6 +75,21 @@ describe("createCodeBlockKitLanguageLoader", () => {
     expect(loader.getLanguage("python")).not.toBeNull();
   });
 
+  // The `languages` option and the runtime lookup accept the same token forms
+  // (names, aliases, filenames). These rows pin the cross-form pairs: an entry
+  // configured in one form still resolves a runtime value written in another.
+  it("admits a configured filename-form entry, resolved at runtime by name", async () => {
+    const loader = createCodeBlockKitLanguageLoader(noInfoValues, { languages: ["script.py"] });
+    await loader.ensureLanguageLoaded("python");
+    expect(loader.getLanguage("python")).not.toBeNull();
+  });
+
+  it("resolves a runtime filename under a whitelist configured by name", async () => {
+    const loader = createCodeBlockKitLanguageLoader(noInfoValues, { languages: ["python"] });
+    await loader.ensureLanguageLoaded("script.py");
+    expect(loader.getLanguage("script.py")).not.toBeNull();
+  });
+
   it("treats surrounding whitespace in configured language names like an unpadded setting", async () => {
     const loader = createCodeBlockKitLanguageLoader(noInfoValues, { languages: [" javascript "] });
     await loader.ensureLanguageLoaded("javascript");
