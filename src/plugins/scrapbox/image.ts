@@ -122,7 +122,6 @@ function collectImages(resolveSrc: ScrapboxImageSrcResolver, node: ScrapboxInlin
           to: node.to,
           src: resolveSrc(node.src),
           text: node.src,
-          link: "",
           className: scrapboxImageStrongClassName,
         },
       ];

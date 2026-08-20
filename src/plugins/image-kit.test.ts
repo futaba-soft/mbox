@@ -20,25 +20,30 @@ const measureClassNames = {
 };
 
 describe("createImageKitSpecs", () => {
-  it("passes widget factories image data without document positions", () => {
-    const seenImages: unknown[] = [];
-
-    createImageKitSpecs(
-      [{ from: 1, to: 8, src: "image.png", alt: "Alt", text: "Alt" }],
-      false,
-      "  image.png",
-      classNames,
-      measureClassNames,
-      "token",
-      {
-        token: (image) => {
-          seenImages.push(image);
-          return new ImageKitTokenWidget(image, classNames);
+  it("keeps document positions out of the widget contract: same image at a new offset stays equal", () => {
+    // An edit above an image moves its offsets without changing the image.
+    // The widgets must compare equal across that move so CodeMirror reuses
+    // their DOM instead of rebuilding it.
+    const widgets: ImageKitTokenWidget[] = [];
+    for (const from of [1, 5]) {
+      createImageKitSpecs(
+        [{ from, to: from + 7, src: "image.png", alt: "Alt", text: "Alt" }],
+        false,
+        "      image.png",
+        classNames,
+        measureClassNames,
+        "token",
+        {
+          token: (image) => {
+            const widget = new ImageKitTokenWidget(image, classNames);
+            widgets.push(widget);
+            return widget;
+          },
         },
-      },
-    );
+      );
+    }
 
-    expect(seenImages).toEqual([{ src: "image.png", alt: "Alt", text: "Alt" }]);
+    expect(widgets[0].eq(widgets[1])).toBe(true);
   });
 
   it("creates only a measure widget for an active image in preview mode", () => {

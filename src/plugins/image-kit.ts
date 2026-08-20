@@ -29,14 +29,16 @@ export interface ImageKitInfo extends ImageKitImage {
   to: number;
 }
 
+/**
+ * A factory receives only the parsed image: the class-name records already
+ * went to `createImageKitSpecs`, and every factory closes over its own
+ * notation's records anyway. Document positions stay out of the widget
+ * contract -- the same image at a new offset must produce an equal widget.
+ */
 export interface ImageKitWidgetFactories {
-  token?: (image: ImageKitImage, classNames: ImageKitClassNames) => WidgetType;
-  preview?: (image: ImageKitImage, classNames: ImageKitClassNames) => WidgetType;
-  measure?: (
-    image: ImageKitImage,
-    classNames: ImageKitClassNames,
-    measureClassNames: ImageKitMeasureClassNames,
-  ) => WidgetType;
+  token?: (image: ImageKitImage) => WidgetType;
+  preview?: (image: ImageKitImage) => WidgetType;
+  measure?: (image: ImageKitImage) => WidgetType;
 }
 
 function imageClassNameSuffix(image: ImageKitImage): string {
@@ -249,11 +251,6 @@ export class ImageKitMeasureWidget extends WidgetType {
   }
 }
 
-function imageDataForWidget(image: ImageKitInfo): ImageKitImage {
-  const { from: _from, to: _to, ...imageData } = image;
-  return imageData;
-}
-
 export function createImageKitSpecs(
   images: ImageKitInfo[],
   active: boolean,
@@ -263,15 +260,12 @@ export function createImageKitSpecs(
   renderMode: ImageKitRenderMode,
   widgetFactories: ImageKitWidgetFactories = {},
 ): MboxDecorationSpec[] {
-  const tokenWidget = widgetFactories.token ?? ((image, classNames) => new ImageKitTokenWidget(image, classNames));
-  const previewWidget = widgetFactories.preview ?? ((image, classNames) => new ImageKitPreviewWidget(image, classNames));
+  const tokenWidget = widgetFactories.token ?? ((image: ImageKitImage) => new ImageKitTokenWidget(image, classNames));
+  const previewWidget = widgetFactories.preview ?? ((image: ImageKitImage) => new ImageKitPreviewWidget(image, classNames));
   const measureWidget =
-    widgetFactories.measure ??
-    ((image, classNames, measureClassNames) => new ImageKitMeasureWidget(image, classNames, measureClassNames));
+    widgetFactories.measure ?? ((image: ImageKitImage) => new ImageKitMeasureWidget(image, classNames, measureClassNames));
 
   return images.flatMap((image): MboxDecorationSpec[] => {
-    const widgetImage = imageDataForWidget(image);
-
     // See canReplaceInlineNotation: this is the image-kit route, rather than
     // the shared link/footnote route. Section 8A will render its hidden lines.
     if (!canReplaceInlineNotation(image, source)) {
@@ -280,14 +274,7 @@ export function createImageKitSpecs(
 
     if (active) {
       return renderMode === "preview"
-        ? [
-            {
-              type: "widget",
-              from: image.from,
-              widget: measureWidget(widgetImage, classNames, measureClassNames),
-              side: -1,
-            },
-          ]
+        ? [{ type: "widget", from: image.from, widget: measureWidget(image), side: -1 }]
         : [];
     }
 
@@ -296,10 +283,7 @@ export function createImageKitSpecs(
         type: "replace",
         from: image.from,
         to: image.to,
-        widget:
-          renderMode === "preview"
-            ? previewWidget(widgetImage, classNames)
-            : tokenWidget(widgetImage, classNames),
+        widget: renderMode === "preview" ? previewWidget(image) : tokenWidget(image),
       },
     ];
   });
