@@ -7,9 +7,12 @@ import { parseCodeBlockKitFileName, parseCodeBlockKitInfoString } from "./code-b
 // Dynamically loads a code block's highlight language from CodeMirror's full
 // @codemirror/language-data registry (~140 languages, each fetched via a
 // dynamic import only when actually used), rather than the small hardcoded
-// JS/TS list in code-block-kit.ts. Kept in its own file, separate from
-// code-block-kit.ts, so a namespace that only wants the synchronous JS/TS
-// highlighter never pulls this dependency in at all.
+// JS/TS list in code-block-kit.ts. Kept in its own file so code-block-kit
+// itself stays loader-free -- but every notation's highlight plugin imports
+// this module statically, so the registry's METADATA ships to every consumer
+// regardless of options. What the synchronous default actually buys is not a
+// smaller bundle: it is that no registry lookup runs and no language is ever
+// fetched at runtime unless a host opts in.
 //
 // mbox's decoration computation is synchronous, but a language's first use
 // requires an async load. The resolution: `getLanguage` is a pure, synchronous
@@ -137,6 +140,48 @@ function findLanguageDescription(
   const description = matchLanguageDescription(descriptions, languageId, token);
 
   return description ? { languageId, description } : null;
+}
+
+/**
+ * How one notation's highlight plugin reads and resolves its info values: the
+ * synchronous default resolver, and the loader's parsing mode for the same
+ * string. They describe ONE string shape, so they travel as one unit --
+ * handing the loader a different mode than the sync resolver assumes is how
+ * the two paths would quietly disagree about the same document.
+ */
+export interface CodeBlockKitHighlightLanguageSource {
+  getLanguageSync: (infoValue: string) => Language | null;
+  infoValueKind?: "infoString" | "fileName";
+}
+
+export interface CodeBlockKitHighlightLanguages {
+  getLanguage: (infoValue: string) => Language | null;
+  /** Empty on the synchronous path; the loader's scanning extension otherwise. */
+  extensions: readonly Extension[];
+}
+
+/**
+ * The one branch every notation's highlight plugin shares: omitting
+ * `languages` stays on the synchronous resolver with no extension, `"all"`
+ * opens the whole registry, and a list restricts it, with `onLoadError`
+ * passed through. What is NOT shared -- which info values a document
+ * contributes -- each notation states through `getCodeBlockInfoValues`.
+ */
+export function createCodeBlockKitHighlightLanguages(
+  getCodeBlockInfoValues: (state: EditorState) => Iterable<string>,
+  source: CodeBlockKitHighlightLanguageSource,
+  options: { languages?: readonly string[] | "all"; onLoadError?: (languageId: string, error: unknown) => void },
+): CodeBlockKitHighlightLanguages {
+  if (!options.languages) {
+    return { getLanguage: source.getLanguageSync, extensions: [] };
+  }
+
+  const loader = createCodeBlockKitLanguageLoader(getCodeBlockInfoValues, {
+    ...(options.languages === "all" ? {} : { languages: options.languages }),
+    onLoadError: options.onLoadError,
+    ...(source.infoValueKind ? { infoValueKind: source.infoValueKind } : {}),
+  });
+  return { getLanguage: loader.getLanguage, extensions: [loader.extension] };
 }
 
 export function createCodeBlockKitLanguageLoader(

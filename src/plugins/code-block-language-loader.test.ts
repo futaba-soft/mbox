@@ -1,11 +1,27 @@
 import { LanguageDescription } from "@codemirror/language";
 import { languages as codeMirrorLanguages } from "@codemirror/language-data";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createCodeBlockKitLanguageLoader } from "./code-block-language-loader.js";
+import { createCodeBlockKitHighlightLanguages, createCodeBlockKitLanguageLoader } from "./code-block-language-loader.js";
 
 function noInfoValues() {
   return [];
 }
+
+describe("createCodeBlockKitHighlightLanguages", () => {
+  const getLanguageSync = () => null;
+
+  it("stays on the given synchronous resolver, with no extension, when languages is omitted", () => {
+    const languages = createCodeBlockKitHighlightLanguages(noInfoValues, { getLanguageSync }, {});
+    expect(languages.getLanguage).toBe(getLanguageSync);
+    expect(languages.extensions).toEqual([]);
+  });
+
+  it("switches to a registry-backed resolver and its scanning extension when languages is given", () => {
+    const languages = createCodeBlockKitHighlightLanguages(noInfoValues, { getLanguageSync }, { languages: "all" });
+    expect(languages.getLanguage).not.toBe(getLanguageSync);
+    expect(languages.extensions).toHaveLength(1);
+  });
+});
 
 describe("createCodeBlockKitLanguageLoader", () => {
   afterEach(() => {

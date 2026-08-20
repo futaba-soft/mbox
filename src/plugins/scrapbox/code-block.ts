@@ -6,7 +6,7 @@ import {
   getCodeBlockKitLanguageForFileName,
   type CodeBlockKitSegment,
 } from "../code-block-kit.js";
-import { createCodeBlockKitLanguageLoader } from "../code-block-language-loader.js";
+import { createCodeBlockKitHighlightLanguages } from "../code-block-language-loader.js";
 import type { ScrapboxCodeBlock, ScrapboxDocument } from "./parser.js";
 import { getScrapboxDocumentCacheEntryFromState, getScrapboxDocumentFromState } from "./parser-cache.js";
 
@@ -131,9 +131,9 @@ export interface ScrapboxCodeBlockHighlightPluginOptions {
   /** Restrict dynamic loading to these language names/aliases/extensions, or
    * pass `"all"` to allow any language in the full @codemirror/language-data
    * registry (still only loaded, one dynamic import at a time, for a
-   * language actually used in the document). Omit entirely to skip the
-   * dynamic loader altogether and stay on the zero-dependency JS/TS sync
-   * default. */
+   * language actually used in the document). Omit entirely to stay on the
+   * synchronous JS/TS default, which consults no registry and loads nothing
+   * at runtime. */
   languages?: readonly string[] | "all";
   onLoadError?: (languageId: string, error: unknown) => void;
 }
@@ -156,31 +156,20 @@ function createScrapboxCodeBlockHighlightSpecs(
 }
 
 export function scrapboxCodeBlockHighlightPlugin(options: ScrapboxCodeBlockHighlightPluginOptions = {}): MboxPlugin {
-  if (!options.languages) {
-    return {
-      name: "scrapbox/code-block-highlight",
-      decorations: (context) => {
-        const { input, document } = getScrapboxDocumentCacheEntryFromState(context.state);
-        return createScrapboxCodeBlockHighlightSpecs(document, input, getCodeBlockKitLanguageForFileName);
-      },
-    };
-  }
-
-  const loader = createCodeBlockKitLanguageLoader(
+  // The scrapbox value is a whole filename, so the sync resolver and the
+  // loader's parsing mode are handed over as one pair.
+  const languages = createCodeBlockKitHighlightLanguages(
     (state) => scrapboxCodeBlockHighlightFileNames(getScrapboxDocumentFromState(state)),
-    {
-      ...(options.languages === "all" ? {} : { languages: options.languages }),
-      onLoadError: options.onLoadError,
-      infoValueKind: "fileName",
-    },
+    { getLanguageSync: getCodeBlockKitLanguageForFileName, infoValueKind: "fileName" },
+    options,
   );
 
   return {
-    extensions: [loader.extension],
+    ...(languages.extensions.length ? { extensions: [...languages.extensions] } : {}),
     name: "scrapbox/code-block-highlight",
     decorations: (context) => {
       const { input, document } = getScrapboxDocumentCacheEntryFromState(context.state);
-      return createScrapboxCodeBlockHighlightSpecs(document, input, loader.getLanguage);
+      return createScrapboxCodeBlockHighlightSpecs(document, input, languages.getLanguage);
     },
   };
 }

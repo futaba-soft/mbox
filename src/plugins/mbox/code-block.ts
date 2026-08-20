@@ -33,7 +33,7 @@ import {
   getCodeBlockKitLanguageLabelRange,
   parseCodeBlockKitInfoString,
 } from "../code-block-kit.js";
-import { createCodeBlockKitLanguageLoader } from "../code-block-language-loader.js";
+import { createCodeBlockKitHighlightLanguages } from "../code-block-language-loader.js";
 
 export { CodeBlockCopyButtonWidget };
 
@@ -85,42 +85,32 @@ export function codeBlockPlugin(): MboxPlugin {
 // code-block-kit's small hardcoded list. Passing `languages` switches to
 // dynamically loading from CodeMirror's full @codemirror/language-data
 // registry instead (see code-block-language-loader.ts for why this needs to
-// be async, and why it's kept out of code-block-kit's own dependency graph
-// until a host actually asks for it).
+// be async, and what the synchronous default does and does not buy).
 export interface CodeBlockHighlightPluginOptions {
   /** Restrict dynamic loading to these language names/aliases/extensions, or
    * pass `"all"` to allow any language in the full @codemirror/language-data
    * registry (still only loaded, one dynamic import at a time, for a
-   * language actually used in the document). Omit entirely to skip the
-   * dynamic loader altogether and stay on the zero-dependency JS/TS sync
-   * default. */
+   * language actually used in the document). Omit entirely to stay on the
+   * synchronous JS/TS default, which consults no registry and loads nothing
+   * at runtime. */
   languages?: readonly string[] | "all";
   onLoadError?: (languageId: string, error: unknown) => void;
 }
 
 export function codeBlockHighlightPlugin(options: CodeBlockHighlightPluginOptions = {}): MboxPlugin {
-  if (!options.languages) {
-    return {
-      name: "mbox/code-block-highlight",
-      decorations: (context) => createCodeBlockHighlightSpecs(getMboxDocumentFromState(context.state), getCodeBlockKitLanguage),
-    };
-  }
-
-  const loader = createCodeBlockKitLanguageLoader(
+  const languages = createCodeBlockKitHighlightLanguages(
     (state) =>
       getMboxDocumentFromState(state)
         .blocks.filter((block): block is MboxCodeBlock => block.type === "codeBlock")
         .map((block) => block.infoValue),
-    {
-      ...(options.languages === "all" ? {} : { languages: options.languages }),
-      onLoadError: options.onLoadError,
-    },
+    { getLanguageSync: getCodeBlockKitLanguage },
+    options,
   );
 
   return {
-    extensions: [loader.extension],
+    ...(languages.extensions.length ? { extensions: [...languages.extensions] } : {}),
     name: "mbox/code-block-highlight",
-    decorations: (context) => createCodeBlockHighlightSpecs(getMboxDocumentFromState(context.state), loader.getLanguage),
+    decorations: (context) => createCodeBlockHighlightSpecs(getMboxDocumentFromState(context.state), languages.getLanguage),
   };
 }
 

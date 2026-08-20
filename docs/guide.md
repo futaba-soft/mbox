@@ -327,7 +327,7 @@ This is the supported override and works for the mbox, GFM, Scrapbox, and Hatena
 
 This structural rule is a public behavior change for existing host CSS. A one-class rule such as `.mbox-table-cell { width: 30ch; }` has specificity (0,1,0) and no longer overrides the plugin theme's generated (0,2,0) selector. Prefer `--mbox-table-cell-width`; alternatively use a more specific selector such as `#editor .mbox-table-cell`, add `!important`, or append your own `EditorView.theme()` after the table plugin.
 
-`codeHighlight` is opt-in: omit it or pass `false` to add no highlighter; `true` adds the zero-dependency JS/TS default. Pass an object such as `{ languages: "all" }` to configure `languages` and `onLoadError`.
+`codeHighlight` is opt-in: omit it or pass `false` to add no highlighter; `true` adds the synchronous JS/TS default (no registry lookups, no runtime language loading). Pass an object such as `{ languages: "all" }` to configure `languages` and `onLoadError`.
 The default presentation theme colors tokens; with `presentation: false`, highlighting still runs but the host supplies colors. Override token colors with `--mbox-code-token-*-color`, for example `--mbox-code-token-keyword-color`.
 The default palette is tuned for a light background; every token color is overridable.
 

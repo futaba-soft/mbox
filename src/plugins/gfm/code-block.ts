@@ -26,7 +26,7 @@ import {
   createCodeBlockKitSegmentedHighlightSpecs,
   getCodeBlockKitLanguage,
 } from "../code-block-kit.js";
-import { createCodeBlockKitLanguageLoader } from "../code-block-language-loader.js";
+import { createCodeBlockKitHighlightLanguages } from "../code-block-language-loader.js";
 
 export { GfmCodeBlockCopyButtonWidget };
 
@@ -133,15 +133,14 @@ export function gfmCodeBlockPlugin(options: { excludeMathFences?: boolean } = {}
 // code-block-kit's small hardcoded list. Passing `languages` switches to
 // dynamically loading from CodeMirror's full @codemirror/language-data
 // registry instead (see code-block-language-loader.ts for why this needs to
-// be async, and why it's kept out of this file's own dependency graph until
-// a host actually asks for it).
+// be async, and what the synchronous default does and does not buy).
 export interface GfmCodeBlockHighlightPluginOptions {
   /** Restrict dynamic loading to these language names/aliases/extensions, or
    * pass `"all"` to allow any language in the full @codemirror/language-data
    * registry (still only loaded, one dynamic import at a time, for a
-   * language actually used in the document). Omit entirely to skip the
-   * dynamic loader altogether and stay on the zero-dependency JS/TS sync
-   * default. */
+   * language actually used in the document). Omit entirely to stay on the
+   * synchronous JS/TS default, which consults no registry and loads nothing
+   * at runtime. */
   languages?: readonly string[] | "all";
   onLoadError?: (languageId: string, error: unknown) => void;
 }
@@ -171,24 +170,15 @@ function createHighlightSpecs(document: GfmDocument, getLanguage: (languageId: s
 }
 
 export function gfmCodeBlockHighlightPlugin(options: GfmCodeBlockHighlightPluginOptions = {}): MboxPlugin {
-  if (!options.languages) {
-    return {
-      name: "gfm/code-block-highlight",
-      decorations: (context) => createHighlightSpecs(getGfmDocumentFromState(context.state), getCodeBlockKitLanguage),
-    };
-  }
-
-  const loader = createCodeBlockKitLanguageLoader(
+  const languages = createCodeBlockKitHighlightLanguages(
     (state) => gfmCodeBlockHighlightLanguageIds(getGfmDocumentFromState(state)),
-    {
-      ...(options.languages === "all" ? {} : { languages: options.languages }),
-      onLoadError: options.onLoadError,
-    },
+    { getLanguageSync: getCodeBlockKitLanguage },
+    options,
   );
 
   return {
-    extensions: [loader.extension],
+    ...(languages.extensions.length ? { extensions: [...languages.extensions] } : {}),
     name: "gfm/code-block-highlight",
-    decorations: (context) => createHighlightSpecs(getGfmDocumentFromState(context.state), loader.getLanguage),
+    decorations: (context) => createHighlightSpecs(getGfmDocumentFromState(context.state), languages.getLanguage),
   };
 }

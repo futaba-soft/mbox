@@ -6,7 +6,7 @@ import {
   getCodeBlockKitLanguage,
   type CodeBlockKitSegment,
 } from "../code-block-kit.js";
-import { createCodeBlockKitLanguageLoader } from "../code-block-language-loader.js";
+import { createCodeBlockKitHighlightLanguages } from "../code-block-language-loader.js";
 import type { HatenaDocument } from "./parser.js";
 import { getHatenaDocumentCacheEntryFromState, getHatenaDocumentFromState } from "./parser-cache.js";
 import { emitLiteralBlockSpecs, hatenaDecorationProvider, literalBlockTheme } from "./shared.js";
@@ -113,41 +113,29 @@ export interface HatenaSuperPreHighlightPluginOptions {
   /** Restrict dynamic loading to these language names/aliases/extensions, or
    * pass `"all"` to allow any language in the full @codemirror/language-data
    * registry (still only loaded, one dynamic import at a time, for a
-   * language actually used in the document). Omit entirely to skip the
-   * dynamic loader altogether and stay on the zero-dependency JS/TS sync
-   * default. */
+   * language actually used in the document). Omit entirely to stay on the
+   * synchronous JS/TS default, which consults no registry and loads nothing
+   * at runtime. */
   languages?: readonly string[] | "all";
   onLoadError?: (languageId: string, error: unknown) => void;
 }
 
 export function hatenaSuperPreHighlightPlugin(options: HatenaSuperPreHighlightPluginOptions = {}): MboxPlugin {
-  if (!options.languages) {
-    return {
-      name: "hatena/super-pre-highlight",
-      decorations: (context) => {
-        const { input, document } = getHatenaDocumentCacheEntryFromState(context.state);
-        return createHatenaSuperPreHighlightSpecs(document, input, getCodeBlockKitLanguage);
-      },
-    };
-  }
-
-  const loader = createCodeBlockKitLanguageLoader(
+  const languages = createCodeBlockKitHighlightLanguages(
     (state) =>
       getHatenaDocumentFromState(state)
         .lines.map((line) => line.superPreLang)
         .filter((language): language is string => language !== null),
-    {
-      ...(options.languages === "all" ? {} : { languages: options.languages }),
-      onLoadError: options.onLoadError,
-    },
+    { getLanguageSync: getCodeBlockKitLanguage },
+    options,
   );
 
   return {
-    extensions: [loader.extension],
+    ...(languages.extensions.length ? { extensions: [...languages.extensions] } : {}),
     name: "hatena/super-pre-highlight",
     decorations: (context) => {
       const { input, document } = getHatenaDocumentCacheEntryFromState(context.state);
-      return createHatenaSuperPreHighlightSpecs(document, input, loader.getLanguage);
+      return createHatenaSuperPreHighlightSpecs(document, input, languages.getLanguage);
     },
   };
 }
