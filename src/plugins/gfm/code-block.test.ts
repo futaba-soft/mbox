@@ -1,7 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { createTestContext } from "../../editor/test-context.js";
-import { GfmCodeBlockCopyButtonWidget, gfmCodeBlockHighlightPlugin, gfmCodeBlockPlugin } from "./code-block.js";
+import {
+  GfmCodeBlockCopyButtonWidget,
+  gfmCodeBlockHighlightLanguageIds,
+  gfmCodeBlockHighlightPlugin,
+  gfmCodeBlockPlugin,
+} from "./code-block.js";
+import { parseGfmDocument } from "./parser.js";
 import { gfmQuotePlugin } from "./quote.js";
+
+describe("gfmCodeBlockHighlightLanguageIds", () => {
+  it("hands the loader every fence language except math fences", () => {
+    // Math fences are rendered by the math plugin, not highlighted as code;
+    // the decoration side already excludes them, and the loader boundary must
+    // agree or it would try to resolve "math" as a language to download.
+    const document = parseGfmDocument("```math\nx^2\n```\n\n```python\nx = 1\n```\n\n```\nplain\n```");
+    expect(gfmCodeBlockHighlightLanguageIds(document)).toEqual(["python"]);
+  });
+});
 
 const noActiveLines = new Set<number>();
 

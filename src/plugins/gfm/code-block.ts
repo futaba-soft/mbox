@@ -146,11 +146,22 @@ export interface GfmCodeBlockHighlightPluginOptions {
   onLoadError?: (languageId: string, error: unknown) => void;
 }
 
+// The one place the "math fences are not code to highlight" rule is applied:
+// both the decoration side and the loader's scan boundary go through it, so
+// they cannot disagree about which fences are eligible.
+function getHighlightableCodeBlocks(document: GfmDocument): GfmCodeBlock[] {
+  return document.codeBlocks.filter((block) => !isGfmMathFence(block));
+}
+
+/** Fence languages eligible for code highlighting. Math fences deliberately do
+ * not reach this boundary: the dynamic loader must not try to resolve their
+ * fence word as a language to download. */
+export function gfmCodeBlockHighlightLanguageIds(document: GfmDocument): string[] {
+  return getHighlightableCodeBlocks(document).flatMap((block) => (block.language ? [block.language.id] : []));
+}
+
 function createHighlightSpecs(document: GfmDocument, getLanguage: (languageId: string) => Language | null): MboxDecorationSpec[] {
-  return document.codeBlocks.flatMap((block) => {
-    if (isGfmMathFence(block)) {
-      return [];
-    }
+  return getHighlightableCodeBlocks(document).flatMap((block) => {
     const language = block.language ? getLanguage(block.language.id) : null;
     if (!language) {
       return [];
@@ -168,7 +179,7 @@ export function gfmCodeBlockHighlightPlugin(options: GfmCodeBlockHighlightPlugin
   }
 
   const loader = createCodeBlockKitLanguageLoader(
-    (state) => getGfmDocumentFromState(state).codeBlocks.flatMap((block) => (block.language ? [block.language.id] : [])),
+    (state) => gfmCodeBlockHighlightLanguageIds(getGfmDocumentFromState(state)),
     {
       ...(options.languages === "all" ? {} : { languages: options.languages }),
       onLoadError: options.onLoadError,
