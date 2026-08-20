@@ -162,4 +162,20 @@ describe("GfmTaskCheckboxWidget", () => {
   it("keeps CodeMirror away from events on the checkbox", () => {
     expect(new GfmTaskCheckboxWidget(false, 2, 5).ignoreEvent()).toBe(true);
   });
+
+  it("renders a checkbox for a task whose content is inline code", () => {
+    const parent = document.createElement("div");
+    document.body.appendChild(parent);
+    const view = createGfmEditor({ parent, doc: "- [ ] `x`\nplain", selection: { anchor: 15 } });
+
+    try {
+      const line = parent.querySelector(".cm-line");
+      expect(line?.className).toContain("mbox-gfm-task-line");
+      expect(line?.querySelector(`.${gfmTaskCheckboxClassName} input`)).toBeInstanceOf(HTMLInputElement);
+      expect(line?.textContent).not.toContain("[ ]");
+    } finally {
+      view.destroy();
+      parent.remove();
+    }
+  });
 });

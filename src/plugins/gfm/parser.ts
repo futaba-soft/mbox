@@ -563,7 +563,14 @@ function walk(node: Nodes, context: WalkContext): void {
     case "listItem": {
       const range = rangeOf(node);
       const firstChild = node.children[0];
-      const contentStart = firstChild ? rangeOf(firstChild).from : range.to;
+      // mdast excludes the task checkbox from the paragraph's range only when
+      // the paragraph starts with a text node; before inline code, emphasis,
+      // or any other non-text inline, the paragraph range still contains the
+      // raw checkbox run. Scan up to the first inline instead, which starts at
+      // the real content in both shapes.
+      const firstInline = firstChild?.type === "paragraph" ? firstChild.children[0] : undefined;
+      const childStart = firstChild ? rangeOf(firstChild).from : range.to;
+      const contentStart = firstInline ? Math.max(childStart, rangeOf(firstInline).from) : childStart;
       const prefix = context.input.slice(range.from, contentStart);
       const match = listPrefixRegExp.exec(prefix);
       const bulletText = match ? match[1] : "";

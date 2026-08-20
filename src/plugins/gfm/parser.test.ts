@@ -207,6 +207,17 @@ describe("parseGfmDocument (mdast -> GfmDocument adapter)", () => {
     ]);
   });
 
+  it("detects a task whose content starts with a non-text inline", () => {
+    // mdast strips the checkbox from the paragraph position only when the
+    // first inline is a text node; with inline code or emphasis first, the
+    // paragraph range still contains the raw checkbox run.
+    const doc = parseGfmDocument("- [ ] `x`\n- [x] *y*");
+    expect(doc.listItems.map((item) => item.task)).toEqual([
+      { marker: { from: 2, to: 6 }, checked: false },
+      { marker: { from: 12, to: 16 }, checked: true },
+    ]);
+  });
+
   it("captures a fenced code block with its fence, info and interior offsets", () => {
     const doc = parseGfmDocument("```js\ncode\n```");
     expect(doc.codeBlocks).toEqual([
