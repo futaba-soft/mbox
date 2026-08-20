@@ -327,10 +327,11 @@ const mboxDecorations = EditorView.decorations.of((view) => {
     }
     appendMboxDecorationRangesSafe(
       view.state,
-      filterSpecsThroughDecorationFirewall(specs, firewallRanges, entry),
+      specs,
       ranges,
       entry,
       onDecorationError,
+      decorationFirewallFilterFor(firewallRanges, entry),
     );
   }
   return finalizeMboxDecorationSet(ranges, onDecorationError);
@@ -378,20 +379,25 @@ export function createMboxExtension(options: CreateMboxExtensionOptions = {}): E
   ];
 }
 
-function filterSpecsThroughDecorationFirewall(
-  specs: MboxDecorationSpec[],
+/**
+ * Per-spec firewall predicate for one producer, or undefined when nothing
+ * filters it. Applied INSIDE the per-spec containment try (see
+ * appendMboxDecorationRangesSafe): a malformed spec must be reported the same
+ * way whether or not a firewall happens to be active.
+ */
+function decorationFirewallFilterFor(
   firewallRanges: readonly MboxDecorationFirewallRange[],
   producer: MboxDecorationProviderEntry,
-): MboxDecorationSpec[] {
-  if (firewallRanges.length === 0) return specs;
+): ((spec: MboxDecorationSpec) => boolean) | undefined {
+  if (firewallRanges.length === 0) return undefined;
   // A provider that declares firewall ranges owns structure, so no firewall
   // filters it -- not even another one's. Every owner that contributed to
   // `firewallRanges` has this field, while a producer reaching the lookup does
   // not, so an owner/producer comparison would always be true. This exemption
   // also preserves duplicate registration: neither owning entry can swallow
   // the other's replace (measured broken result: `keepalso| gone |`).
-  if (producer.firewallRanges) return specs;
-  return filterSpecsThroughDecorationFirewallRanges(specs, firewallRanges);
+  if (producer.firewallRanges) return undefined;
+  return (spec) => decorationSpecSurvivesFirewall(spec, firewallRanges);
 }
 
 /** @internal Sort and merge firewall ranges into a searchable union. */
@@ -418,24 +424,29 @@ export function filterSpecsThroughDecorationFirewallRanges(
   specs: MboxDecorationSpec[],
   firewallRanges: readonly MboxDecorationFirewallRange[],
 ): MboxDecorationSpec[] {
-  return specs.filter((spec) => {
-    if (spec.type === "line" || spec.type === "lineRange") return true;
-    let low = 0;
-    let high = firewallRanges.length;
-    // The sorted union has monotonic ends. Find the first range whose end is
-    // after the spec start; every earlier range is disjoint on the left.
-    while (low < high) {
-      const middle = Math.floor((low + high) / 2);
-      if (firewallRanges[middle].to <= spec.from) low = middle + 1;
-      else high = middle;
-    }
-    const range = firewallRanges[low];
-    if (!range) return true;
-    const intersects = spec.type === "widget"
-      ? range.from <= spec.from
-      : range.from < spec.to;
-    return !intersects;
-  });
+  return specs.filter((spec) => decorationSpecSurvivesFirewall(spec, firewallRanges));
+}
+
+function decorationSpecSurvivesFirewall(
+  spec: MboxDecorationSpec,
+  firewallRanges: readonly MboxDecorationFirewallRange[],
+): boolean {
+  if (spec.type === "line" || spec.type === "lineRange") return true;
+  let low = 0;
+  let high = firewallRanges.length;
+  // The sorted union has monotonic ends. Find the first range whose end is
+  // after the spec start; every earlier range is disjoint on the left.
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (firewallRanges[middle].to <= spec.from) low = middle + 1;
+    else high = middle;
+  }
+  const range = firewallRanges[low];
+  if (!range) return true;
+  const intersects = spec.type === "widget"
+    ? range.from <= spec.from
+    : range.from < spec.to;
+  return !intersects;
 }
 
 function appendMboxDecorationRangesSafe(
@@ -444,9 +455,13 @@ function appendMboxDecorationRangesSafe(
   ranges: ReturnType<typeof createDecorationRanges>,
   provenance: Pick<MboxDecorationProviderEntry, "pluginName" | "pluginIndex"> | undefined,
   onDecorationError?: (error: MboxDecorationError) => void,
+  keepSpec?: (spec: MboxDecorationSpec) => boolean,
 ) {
   for (const spec of specs) {
     try {
+      // The firewall predicate runs inside this try: it reads spec fields, so
+      // a malformed spec must land in the same per-spec report either way.
+      if (keepSpec && !keepSpec(spec)) continue;
       ranges.push(...createDecorationRanges(spec, state));
     } catch (error) {
       onDecorationError?.({

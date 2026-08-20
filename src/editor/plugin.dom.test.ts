@@ -6,7 +6,7 @@ import { createMboxExtension, mboxDecorationProviders } from "./plugin.js";
 import { createImageKitSpecs } from "../plugins/image-kit.js";
 import { gfmPlugins } from "../plugins/gfm/index.js";
 import { gfmTablePlugin } from "../plugins/gfm/table.js";
-import type { MboxDecorationContext, MboxPlugin } from "./plugin.js";
+import type { MboxDecorationContext, MboxDecorationSpec, MboxPlugin } from "./plugin.js";
 
 function withEditorView<T>(state: EditorState, run: (context: { parent: HTMLElement; view: EditorView }) => T): T {
   const parent = document.createElement("div");
@@ -1041,6 +1041,37 @@ describe("createMboxExtension", () => {
         phase: "provider",
         pluginName: "test/null-firewall-element",
         error: expect.objectContaining({ name: "TypeError" }),
+      }));
+    });
+  });
+
+  it("contains a malformed spec from a non-owner plugin while a firewall is active", () => {
+    // The firewall predicate reads spec fields, so it must run inside the
+    // per-spec containment: a null spec has to produce the same lowering
+    // report whether or not a firewall happens to be filtering its producer.
+    const onDecorationError = vi.fn();
+    const state = createEditorState({
+      doc: "abc",
+      extensions: [
+        createMboxExtension({
+          onDecorationError,
+          plugins: [
+            { name: "test/owner", decorationFirewallRanges: () => [{ from: 0, to: 1 }] },
+            {
+              name: "test/non-owner",
+              decorations: () => [null as unknown as MboxDecorationSpec, { type: "mark", from: 1, to: 2, className: "mbox-survives-null-sibling" }],
+            },
+          ],
+        }),
+      ],
+    });
+
+    withEditorView(state, ({ parent }) => {
+      expect(parent.querySelector(".mbox-survives-null-sibling")?.textContent).toBe("b");
+      expect(onDecorationError).toHaveBeenCalledWith(expect.objectContaining({
+        phase: "lowering",
+        pluginName: "test/non-owner",
+        spec: null,
       }));
     });
   });

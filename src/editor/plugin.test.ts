@@ -279,6 +279,10 @@ describe("createMboxDecorationSetSafe", () => {
     const onDecorationError = vi.fn();
     const specs: MboxDecorationSpec[] = Array.from({ length: 100_000 }, () => ({ type: "mark", from: 0, to: 1, className: "x" }));
 
+    // Strict first: if a future CodeMirror aggregates this cleanly, the test
+    // stops here without building the huge set a second time.
+    expect(() => createMboxDecorationSetStrict(state, specs)).toThrow(RangeError);
+
     const decorations = createMboxDecorationSetSafe(state, specs, onDecorationError);
 
     expect(decorations.size).toBe(0);
@@ -286,8 +290,6 @@ describe("createMboxDecorationSetSafe", () => {
       phase: "lowering",
       error: expect.objectContaining({ name: "RangeError" }),
     });
-    // The strict test path stays loud: the same combination fails a unit test.
-    expect(() => createMboxDecorationSetStrict(state, specs)).toThrow(RangeError);
   });
 
   it("drops normalized empty ranges without reporting an error", () => {
