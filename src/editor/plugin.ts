@@ -550,9 +550,7 @@ function appendMboxDecorationRangesSafe(
   }
 }
 
-type MboxDecorationContextSource = Pick<EditorView, "state"> & { hasFocus?: boolean };
-
-function createMboxDecorationContext(view: MboxDecorationContextSource): MboxDecorationContext {
+function createMboxDecorationContext(view: Pick<EditorView, "state" | "hasFocus">): MboxDecorationContext {
   return {
     state: view.state,
     activeLineNumbers: getActiveLineNumbersFromView(view),

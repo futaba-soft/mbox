@@ -33,11 +33,11 @@ export function getActiveLineNumbersFromState(state: EditorState): MboxActiveLin
   const numbers = new Set<number>();
 
   for (const range of state.selection.ranges) {
-    const from = Math.min(Math.max(range.from, 0), state.doc.length);
-    const to = Math.min(Math.max(range.to, 0), state.doc.length);
-    const end = from === to ? to : Math.max(from, to - 1);
-    const startLine = state.doc.lineAt(from).number;
-    const endLine = state.doc.lineAt(end).number;
+    // A range's `to` sits AFTER its last selected character, so a selection
+    // ending exactly at a line start selects nothing on that line. EditorState
+    // guarantees every range is ordered and inside the document.
+    const startLine = state.doc.lineAt(range.from).number;
+    const endLine = state.doc.lineAt(range.empty ? range.to : range.to - 1).number;
 
     for (let number = startLine; number <= endLine; number += 1) {
       numbers.add(number);
@@ -47,10 +47,8 @@ export function getActiveLineNumbersFromState(state: EditorState): MboxActiveLin
   return numbers;
 }
 
-export function getActiveLineNumbersFromView(
-  view: Pick<EditorView, "state"> & { hasFocus?: boolean },
-): MboxActiveLineNumbers {
-  if (view.hasFocus === false) {
+export function getActiveLineNumbersFromView(view: Pick<EditorView, "state" | "hasFocus">): MboxActiveLineNumbers {
+  if (!view.hasFocus) {
     return new Set();
   }
 
