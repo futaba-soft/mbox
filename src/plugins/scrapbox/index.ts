@@ -91,6 +91,9 @@ export function scrapboxPlugins(options: ScrapboxPluginsOptions = {}): MboxPlugi
   return [
     scrapboxBracketPlugin(),
     scrapboxInlineCodePlugin(),
+    // Before indent: both register Tab/Shift-Tab, and plugin keymaps flatten
+    // in bundle order. With a completion popup open, complete consumes Tab;
+    // otherwise it returns false and indent handles it.
     scrapboxCompletePlugin(options.complete),
     scrapboxIndentPlugin(),
     scrapboxListPlugin(),
