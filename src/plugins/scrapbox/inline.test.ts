@@ -403,6 +403,15 @@ describe("parseScrapboxInline", () => {
     expect(parseScrapboxInline("[[x\u2029]]\n").map((node) => node.type)).toEqual(["text", "internalLink", "text"]);
   });
 
+  it("keeps the line-separator boundary through the document parser", () => {
+    // Logical lines split on LF only, so U+2028 reaches the inline scanners
+    // inside one line; the strong boundary rule must hold on that path too,
+    // not only for direct parseScrapboxInline input.
+    const document = parseScrapboxDocument("[[x\u2028]]");
+
+    expect(document.lines[0].inline.map((node) => node.type)).toEqual(["text", "internalLink", "text"]);
+  });
+
   it("skips nested decoration parsing so a nested bracket falls through to a link", () => {
     // "[/ inner]" is a decoration at top level, but decoration is disabled when
     // nested, so inside "[* ... ]" it is parsed as an internal link instead.
@@ -787,6 +796,15 @@ describe("parseScrapboxInline", () => {
     expect(node.type).toBe("strong");
   });
 
+  it("consumes the first closing pair of a longer run in the one-token image form", () => {
+    // Asymmetric with the two-token rejection above: the one-token strongImage
+    // takes the first "]]" and never inspects a third bracket.
+    expect(parseScrapboxInline("[[https://i.com/a.png]]]")).toMatchObject([
+      { type: "strongImage", from: 0, to: 23, src: "https://i.com/a.png" },
+      { type: "text", from: 23, to: 24, value: "]" },
+    ]);
+  });
+
   it("parses a link-first image", () => {
     const [node] = parseScrapboxInline("[https://link.com https://i.com/a.png]");
 
@@ -931,6 +949,17 @@ describe("parseScrapboxInline", () => {
 
   it("does not look past a formula's line for a spaced closer", () => {
     expect(parseScrapboxInline("[$ a]b\nc ]").find((node) => node.type === "formula")).toMatchObject(
+      { type: "formula", from: 0, to: 5, expression: "a", content: { from: 3, to: 4 } },
+    );
+  });
+
+  it.each([
+    ["LF", "\n"],
+    ["CR", "\r"],
+    ["LS", "\u2028"],
+    ["PS", "\u2029"],
+  ])("stops the spaced-closer search at every line-terminator kind: %s", (_name, terminator) => {
+    expect(parseScrapboxInline(`[$ a]b${terminator}c ]`).find((node) => node.type === "formula")).toMatchObject(
       { type: "formula", from: 0, to: 5, expression: "a", content: { from: 3, to: 4 } },
     );
   });
