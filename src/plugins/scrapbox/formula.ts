@@ -5,7 +5,7 @@ import type { MboxActiveLineNumbers } from "../../editor/focused-line.js";
 import type { ScrapboxInlineNode } from "./inline.js";
 import { collectScrapboxInlineNodeResults } from "./inline-walker.js";
 import type { ScrapboxCodeBlock, ScrapboxDocument } from "./parser.js";
-import { getScrapboxDocumentFromState } from "./parser-cache.js";
+import { getScrapboxDocumentCacheEntryFromState, getScrapboxDocumentFromState } from "./parser-cache.js";
 import { scrapboxSkippedLineNumbers } from "./visible-lines.js";
 
 export const scrapboxFormulaClassName = "mbox-scrapbox-formula";
@@ -104,19 +104,24 @@ function createScrapboxFormulaSpecs(
           })),
   );
   const blockSpecs = document.codeBlocks.flatMap((block) =>
-    block.kind === "formula" && !hasActiveFormulaBlockLine(block, activeLines)
-      ? createFormulaBlockSpecs(block, input, options.render)
-      : [],
+    isInactiveFormulaBlock(block, activeLines) ? createFormulaBlockSpecs(block, input, options.render) : [],
   );
   return [...blockSpecs, ...inlineSpecs];
+}
+
+/** The one policy shared by the widget specs and the firewall ranges below:
+ * a formula block renders (and firewalls) only while none of its lines is
+ * active. Keeping it a single predicate keeps the two from drifting apart. */
+function isInactiveFormulaBlock(block: ScrapboxCodeBlock, activeLines: MboxActiveLineNumbers): boolean {
+  return block.kind === "formula" && !hasActiveFormulaBlockLine(block, activeLines);
 }
 
 function hasActiveFormulaBlockLine(block: ScrapboxCodeBlock, activeLines: MboxActiveLineNumbers): boolean {
   return activeLines.has(block.openerLine.line) || block.bodyLines.some((line) => activeLines.has(line.line));
 }
 
-/** Matches the code-block segment rule: remove the opener indent plus the
- * body's one required indent marker, preserving any deeper indentation. */
+/** Follows the parser's `bodyLines` contract: remove the opener indent plus
+ * the body's one required indent marker, preserving any deeper indentation. */
 function getFormulaBlockExpression(block: ScrapboxCodeBlock, input: string): string {
   return block.bodyLines
     .map((body) => input.slice(body.from + block.indent + 1, body.logicalTo))
@@ -151,7 +156,7 @@ function createFormulaBlockFirewallRanges(
   activeLines: MboxActiveLineNumbers,
 ): { from: number; to: number }[] {
   return document.codeBlocks.flatMap((block) => {
-    if (block.kind !== "formula" || hasActiveFormulaBlockLine(block, activeLines)) return [];
+    if (!isInactiveFormulaBlock(block, activeLines)) return [];
     const lastLine = block.bodyLines.at(-1) ?? block.openerLine;
     return [{ from: block.openerLine.from, to: lastLine.logicalTo }];
   });
@@ -170,8 +175,8 @@ export function scrapboxFormulaPlugin(options: ScrapboxFormulaPluginOptions = {}
       ...visuallyHiddenSourceTheme(scrapboxFormulaSourceClassName),
     },
     decorations: (context) => {
-      const document = getScrapboxDocumentFromState(context.state);
-      return createScrapboxFormulaSpecs(document, context.state.doc.toString(), context.activeLineNumbers, options);
+      const { input, document } = getScrapboxDocumentCacheEntryFromState(context.state);
+      return createScrapboxFormulaSpecs(document, input, context.activeLineNumbers, options);
     },
     decorationFirewallRanges: (context) =>
       createFormulaBlockFirewallRanges(getScrapboxDocumentFromState(context.state), context.activeLineNumbers),
