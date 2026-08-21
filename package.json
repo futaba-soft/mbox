@@ -65,7 +65,6 @@
     "build:demo": "vite build --config vite.demo.config.ts",
     "prepublishOnly": "npm run test:release",
     "bench:parser": "esbuild scripts/bench-parser.ts --bundle --platform=node --format=esm | node --input-type=module -",
-    "bench:inline-code-highlight": "esbuild scripts/bench-inline-code-highlight.ts --bundle --platform=node --format=esm | node --input-type=module -",
     "preview": "vite preview --host 127.0.0.1",
     "knip": "knip",
     "fixtures:github": "node scripts/update-github-markdown-fixture.mjs",

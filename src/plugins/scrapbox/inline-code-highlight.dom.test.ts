@@ -3,7 +3,6 @@ import { EditorState } from "@codemirror/state";
 import { createEditorView } from "../../editor/create-editor.js";
 import { createMboxExtension } from "../../editor/plugin.js";
 import {
-  createInlineCodeCacheClearer,
   scrapboxInlineCodeHighlightPlugin,
   scrapboxInlineCodeTokenClassName,
 } from "./inline-code-highlight.js";
@@ -148,7 +147,7 @@ describe("scrapboxInlineCodeHighlightPlugin", () => {
     view.destroy();
   });
 
-  it("reuses cached highlight specs (by text) across repeated decoration passes, offsetting them to each occurrence", async () => {
+  it("highlights every occurrence of the same span text at its own position", async () => {
     const parent = document.createElement("div");
     const view = createEditorView({
       parent,
@@ -169,17 +168,4 @@ describe("scrapboxInlineCodeHighlightPlugin", () => {
     view.destroy();
   });
 
-  it("clears the highlight cache on a doc change, so it never grows past the current document", () => {
-    const cache = new Map([["stale", []]]);
-    const view = createEditorView({
-      parent: document.createElement("div"),
-      state: EditorState.create({ doc: "x", extensions: [createInlineCodeCacheClearer(cache)] }),
-    });
-
-    expect(cache.size).toBe(1);
-    view.dispatch({ changes: { from: 0, to: 1, insert: "y" } });
-    expect(cache.size).toBe(0);
-
-    view.destroy();
-  });
 });

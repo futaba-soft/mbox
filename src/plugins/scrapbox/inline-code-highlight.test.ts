@@ -20,6 +20,13 @@ describe("scrapboxDocumentHasInlineCode", () => {
     // block's own lines, but this guards the intent regardless.
     expect(scrapboxDocumentHasInlineCode(parseScrapboxDocument("code:x\n `not inline code`"))).toBe(false);
   });
+
+  it("ignores backticks inside decoration content, where the code matcher is disabled", () => {
+    // "[* a `b` c]" parses as one decoration whose children are text: inline
+    // code cannot nest, so the top-level scan must not find any -- and Ruby
+    // must not start loading for it.
+    expect(scrapboxDocumentHasInlineCode(parseScrapboxDocument("[* a `b` c]"))).toBe(false);
+  });
 });
 
 describe("scrapboxInlineCodeHighlightPlugin", () => {
