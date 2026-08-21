@@ -805,6 +805,15 @@ describe("parseScrapboxInline", () => {
     ]);
   });
 
+  it("rejects a one-token image whose token contains a lone bracket", () => {
+    // The one-token form keeps the retired regexp's URL charset: no bracket at
+    // all, even when the token otherwise ends in an image extension. The
+    // two-token forms tolerate a lone bracket inside a token, so this boundary
+    // is what separates the two grammars sharing one scanner.
+    expect(parseScrapboxInline("[[https://a.com/x].png]]")[0].type).toBe("strong");
+    expect(parseScrapboxInline("[[https://a[b.com/x.png]]")[0].type).toBe("strong");
+  });
+
   it("parses a link-first image", () => {
     const [node] = parseScrapboxInline("[https://link.com https://i.com/a.png]");
 
@@ -834,13 +843,15 @@ describe("parseScrapboxInline", () => {
     expect(parseScrapboxInline("[https://i.com/page]")[0].type).toBe("externalLink");
   });
 
-  it("keeps the regexp and hand-written Gyazo classifiers aligned across 21 boundary inputs", () => {
+  it("classifies 21 Gyazo boundary inputs identically in single- and double-bracket forms", () => {
+    // Both forms now share one hand-written classifier; this table remains as
+    // the record of the Gyazo grammar's decided boundaries.
     expect(gyazoClassificationCases).toHaveLength(21);
     for (const [description, url, expected] of gyazoClassificationCases) {
       const singleBracket = `[${url}]`;
       const doubleBracket = `[[${url}]]`;
-      expect(isWholeInputImage(singleBracket), `${description}: hand-written scanner`).toBe(expected);
-      expect(isWholeInputImage(doubleBracket), `${description}: regexp`).toBe(expected);
+      expect(isWholeInputImage(singleBracket), `${description}: single bracket`).toBe(expected);
+      expect(isWholeInputImage(doubleBracket), `${description}: double bracket`).toBe(expected);
     }
   });
 

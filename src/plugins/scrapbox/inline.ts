@@ -118,27 +118,7 @@ interface InlineMatcher {
   create: (raw: string, from: number) => ScrapboxInlineNode;
 }
 
-const imageExtension = "(?:png|jpe?g|gif|svg|webp)";
-// Gyazo URLs carry no file extension, so extension-based matching alone
-// misses them; matched by the main host + 32-hex id instead. This pattern is
-// the regexp classifier used by strongImageRegExp. The single-bracket scanner
-// has a separate hand-written classifier below; their boundary agreement is
-// locked by tests until those parsing paths can share one implementation.
-//
-// The recorded observation excludes i.gyazo.com without establishing every
-// possible subdomain. mbox conservatively generalises that fact to exclude all
-// subdomains: a simpler rule than singling out `i`, but still an implementer
-// choice beyond what was observed. Scheme and id case, suffixes, and the other
-// existing axes are intentionally unchanged.
-const gyazoHostAndId = "https?://gyazo\\.com/[0-9a-f]{32}";
-const gyazoImageUrl = `${gyazoHostAndId}(?:/raw)?`;
-// mbox classifies a bare `https://gyazo.com/<id>` (no `/raw`, no extension) as
-// image notation. Whether that raw URL is actually fetchable as-is is a
-// rendering concern, not a classification one; see `ScrapboxImageSrcResolver`
-// in `image.ts` for where that's handled.
-const imageUrl = `(?:https?://[^\\s\\[\\]]+\\.${imageExtension}(?:\\?[^\\[\\]\\s]+)?|${gyazoImageUrl})`;
 const codeRegExp = /`.*?`/;
-const strongImageRegExp = new RegExp(`\\[\\[${imageUrl}\\]\\]`, "i");
 const isWhitespace = (character: string) => /\s/.test(character);
 const nextLineTerminator = (text: string, from: number) => {
   for (let position = from; position < text.length; position += 1) {
@@ -183,6 +163,19 @@ function isHex(character: string): boolean {
   );
 }
 
+// Gyazo URLs carry no file extension, so extension-based matching alone
+// misses them; matched by the main host + 32-hex id instead.
+//
+// The recorded observation excludes i.gyazo.com without establishing every
+// possible subdomain. mbox conservatively generalises that fact to exclude all
+// subdomains: a simpler rule than singling out `i`, but still an implementer
+// choice beyond what was observed. Scheme and id case, suffixes, and the other
+// existing axes are intentionally unchanged.
+//
+// mbox classifies a bare `https://gyazo.com/<id>` (no `/raw`, no extension) as
+// image notation. Whether that raw URL is actually fetchable as-is is a
+// rendering concern, not a classification one; see `ScrapboxImageSrcResolver`
+// in `image.ts` for where that's handled.
 function isGyazoImageToken(text: string, start: number, end: number, schemeLength: number): boolean {
   const rawSuffixLength = end >= 4 && asciiEqualAt(text, end - 4, "/raw") ? 4 : 0;
   const idEnd = end - rawSuffixLength;
@@ -245,6 +238,16 @@ function createBracketedImageScanner(linkFirst: boolean, doubleBracket = false):
       const nextQuestion = createMonotonicCursor((from) => text.indexOf("?", from));
       const nextWhitespace = createMonotonicCursor(findWhitespace);
       const nextNonWhitespace = createMonotonicCursor(findNonWhitespace);
+      // The one-token double-bracket form mirrors the retired regexp's URL
+      // charset, which forbade any bracket. The two-token forms keep the
+      // scanner grammar, where a lone bracket may sit inside a token.
+      const nextAnyOpening = createMonotonicCursor((from) => text.indexOf("[", from));
+      const nextAnyClosing = createMonotonicCursor((from) => text.indexOf("]", from));
+      const bracketFree = (start: number, end: number) => {
+        const anyOpening = nextAnyOpening(start);
+        const anyClosing = nextAnyClosing(start);
+        return (anyOpening === -1 || anyOpening >= end) && (anyClosing === -1 || anyClosing >= end);
+      };
 
       const tokenEnd = (from: number) => {
         const closing = nextClosing(from);
@@ -265,11 +268,11 @@ function createBracketedImageScanner(linkFirst: boolean, doubleBracket = false):
 
             const firstIsImage = !linkFirst && isImageUrlToken(text, firstStart, firstEnd, nextQuestion);
             const firstIsLink = linkFirst && isExternalLinkToken(text, firstStart, firstEnd);
-            if (closesNotationAt(firstEnd)) {
-              // A one-token double-bracket image retains the existing
-              // strongImage discriminator. This scanner changes only the
-              // observed two-token, src-first form.
-              if (firstIsImage && !doubleBracket) {
+            if (text.startsWith(closingMarker, firstEnd)) {
+              // A one-token image takes the first closing pair and never
+              // inspects a third bracket; the two-token forms below instead
+              // reject a longer closing run through closesNotationAt.
+              if (firstIsImage && (!doubleBracket || bracketFree(firstStart, firstEnd))) {
                 const closing = firstEnd;
                 return { index: opening, resolve: () => text.slice(opening, closing + closingMarker.length) };
               }
@@ -700,6 +703,12 @@ function createStrongImageNode(raw: string, from: number): ScrapboxStrongImageNo
   return { type: "strongImage", from, to: from + raw.length, src: raw.slice(2, -2) };
 }
 
+// The double-bracket scanner produces both image forms; whitespace is what
+// separates them, so its absence means the one-token strongImage.
+function createDoubleBracketImageNode(raw: string, from: number): ScrapboxImageNode | ScrapboxStrongImageNode {
+  return /\s/.test(raw) ? createImageNode(raw, from) : createStrongImageNode(raw, from);
+}
+
 function createFormulaNode(raw: string, from: number): ScrapboxFormulaNode {
   const to = from + raw.length;
   // `[$ ]` is a bare empty formula: its only space is the syntax separator,
@@ -746,8 +755,7 @@ const matchers: InlineMatcher[] = [
   { nestedAllowed: false, patterns: [codeRegExp], create: createCodeNode },
   { nestedAllowed: false, patterns: [decorationScanner], create: createDecorationNode },
   { nestedAllowed: true, patterns: [formulaScanner], create: createFormulaNode },
-  { nestedAllowed: false, patterns: [strongImageRegExp], create: createStrongImageNode },
-  { nestedAllowed: false, patterns: [doubleBracketSrcFirstImageScanner], create: createImageNode },
+  { nestedAllowed: false, patterns: [doubleBracketSrcFirstImageScanner], create: createDoubleBracketImageNode },
   { nestedAllowed: false, patterns: [strongScanner], create: createStrongNode },
   { nestedAllowed: true, patterns: [srcFirstImageScanner, linkFirstImageScanner], create: createImageNode },
   {
