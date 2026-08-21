@@ -3,60 +3,56 @@ import {
   createMonotonicCursor,
   inlineMatchText,
   instantiateInlinePattern,
-  type InlinePatternScanner,
+  type InlineScanner,
   type InlineScannerFactory,
 } from "./inline-scanner-kit.js";
 
 describe("instantiateInlinePattern", () => {
-  it("clones a RegExp so its shared lastIndex cannot reach another parse", () => {
-    const source = /a/;
-    const first = instantiateInlinePattern(source) as RegExp;
-    const second = instantiateInlinePattern(source) as RegExp;
+  it("binds a RegExp to the parse input and searches from the requested position", () => {
+    const scanner = instantiateInlinePattern(/a/, "xaxa");
 
-    first.lastIndex = 5;
-
-    expect(first).not.toBe(second);
-    expect(second.lastIndex).toBe(0);
-    expect(source.lastIndex).toBe(0);
+    expect(scanner.next(0)).toMatchObject({ index: 1 });
+    expect(scanner.next(2)).toMatchObject({ index: 3 });
+    expect(scanner.next(4)).toBeNull();
   });
 
-  it("adds the global flag the driver needs to advance lastIndex", () => {
-    expect((instantiateInlinePattern(/a/i) as RegExp).flags).toContain("g");
-    expect((instantiateInlinePattern(/a/i) as RegExp).flags).toContain("i");
-  });
-
-  it("keeps an already-global RegExp's flags rather than doubling them", () => {
-    expect((instantiateInlinePattern(/a/gi) as RegExp).flags).toBe("gi");
-  });
-
-  it("clones an already-global RegExp too, which is the one that carries a position", () => {
-    // The tempting shortcut is "it is already global, hand it back". That is
-    // exactly the pattern whose `lastIndex` survives between parses, so it is
-    // the one case where sharing does damage. Today every pattern here is
-    // non-global, which is why nothing else would notice.
+  it("never advances the source RegExp's own lastIndex", () => {
+    // The wrapper drives a clone. If the source itself carried the position,
+    // two parses sharing one pattern would share that position.
     const source = /a/g;
-    const instance = instantiateInlinePattern(source) as RegExp;
+    const scanner = instantiateInlinePattern(source, "aa");
 
-    instance.lastIndex = 5;
+    scanner.next(0);
+    scanner.next(1);
 
-    expect(instance).not.toBe(source);
     expect(source.lastIndex).toBe(0);
   });
 
-  it("returns a stateless scanner unchanged, because there is nothing to keep apart", () => {
-    const scanner: InlinePatternScanner = { exec: () => null };
+  it("keeps two instances of one RegExp on separate positions", () => {
+    const source = /a/i;
+    const first = instantiateInlinePattern(source, "aba");
+    const second = instantiateInlinePattern(source, "aba");
 
-    expect(instantiateInlinePattern(scanner)).toBe(scanner);
+    expect(first.next(1)).toMatchObject({ index: 2 });
+    // The second instance has advanced nowhere, so the first `a` is intact.
+    expect(second.next(0)).toMatchObject({ index: 0 });
   });
 
-  it("builds a fresh scanner from a factory on every call", () => {
-    const createScanner = vi.fn((): InlinePatternScanner => ({ exec: () => null }));
+  it("preserves the RegExp's own flags", () => {
+    const scanner = instantiateInlinePattern(/A/i, "xa");
+
+    expect(scanner.next(0)).toMatchObject({ index: 1 });
+  });
+
+  it("hands a factory the parse input and builds a fresh scanner on every call", () => {
+    const createScanner = vi.fn((): InlineScanner => ({ next: () => null }));
     const factory: InlineScannerFactory = { createScanner };
 
-    const first = instantiateInlinePattern(factory);
-    const second = instantiateInlinePattern(factory);
+    const first = instantiateInlinePattern(factory, "abc");
+    const second = instantiateInlinePattern(factory, "abc");
 
     expect(createScanner).toHaveBeenCalledTimes(2);
+    expect(createScanner).toHaveBeenLastCalledWith("abc");
     expect(first).not.toBe(second);
   });
 });

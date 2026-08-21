@@ -1,12 +1,16 @@
 // The pieces the inline driver needs before a scanner can carry state.
 //
+// This is Scrapbox-internal machinery: the compatibility and linear-time
+// devices behind one notation's legacy regexp grammar, not a template or
+// extension API for writing a new notation. A new notation should start from
+// the public plugin contract and its own, simpler tokenizer.
+//
 // Three separate problems, kept separate on purpose:
 //
-//  1. A stateful scanner must either be built per parse or explicitly reset
-//     when its input changes. Both prevent state left over from one parse from
-//     being read as a position in the next document. Factories are the default
-//     structure here; resets protect that contract if the driver later reuses
-//     a scanner for another input.
+//  1. A scanner's state (cursors, caches) belongs to one input. Binding the
+//     input at construction -- createScanner(text) -- makes reading one
+//     document's positions against another impossible by construction; there
+//     is no reset protocol to get right.
 //
 //  2. Repeatedly asking "where is the next X at or after here?" from a loop
 //     that only moves forward rescans the same tail over and over. A monotonic
@@ -47,45 +51,48 @@ interface DeferredInlinePatternMatch {
  */
 export type InlineScanMatch = InlinePatternMatch | DeferredInlinePatternMatch;
 
-/** Finds the next match at or after `from`, or null when there is none. */
-export interface InlinePatternScanner {
-  exec: (text: string, from: number) => InlineScanMatch | null;
+/**
+ * The per-parse instance of one pattern, bound to its input. `next(from)`
+ * finds the first match at or after `from`, or null when there is none --
+ * final: a null stays null for every later `from`.
+ */
+export interface InlineScanner {
+  next: (from: number) => InlineScanMatch | null;
 }
 
 /**
- * The default way to build a scanner for a parse. A stateful scanner may use a
- * factory, explicit reset when its input changes, or both. Prefer a factory
- * for a scanner whose cursor or cache belongs to one parse; retain a reset
- * when silently reusing that state for another input would yield plausible,
- * wrong positions. A stateless scanner does not need a factory.
+ * How a custom pattern joins a parse. The factory receives the parse's input
+ * and returns a scanner bound to it; any cursors or caches the scanner builds
+ * belong to that input alone.
  */
 export interface InlineScannerFactory {
-  createScanner: () => InlinePatternScanner;
+  createScanner: (text: string) => InlineScanner;
 }
 
-export type InlinePattern = RegExp | InlinePatternScanner | InlineScannerFactory;
-
-function isScannerFactory(pattern: InlinePattern): pattern is InlineScannerFactory {
-  return "createScanner" in pattern;
-}
+export type InlinePattern = RegExp | InlineScannerFactory;
 
 /**
- * The per-parse instance of one pattern.
+ * The per-parse instance of one pattern, bound to `text`.
  *
- * A RegExp becomes a clone with the global flag, because the driver drives
- * `lastIndex` and two parses sharing one RegExp would share that position. A
- * factory is invoked. A plain scanner is returned unchanged -- it holds nothing
- * to keep apart.
+ * A RegExp becomes a scanner over a clone with the global flag, because the
+ * wrapper drives `lastIndex` and two parses sharing one RegExp would share
+ * that position. A factory is invoked with the input.
  */
-export function instantiateInlinePattern(pattern: InlinePattern): RegExp | InlinePatternScanner {
+export function instantiateInlinePattern(pattern: InlinePattern, text: string): InlineScanner {
   if (pattern instanceof RegExp) {
-    return new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`);
+    const clone = new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`);
+    return {
+      next: (from) => {
+        clone.lastIndex = from;
+        return clone.exec(text);
+      },
+    };
   }
-  return isScannerFactory(pattern) ? pattern.createScanner() : pattern;
+  return pattern.createScanner(text);
 }
 
 /** The matched text, producing it now if the match deferred it. */
-export function inlineMatchText(match: InlineScanMatch | RegExpExecArray): string {
+export function inlineMatchText(match: InlineScanMatch): string {
   return "resolve" in match ? match.resolve() : match[0];
 }
 

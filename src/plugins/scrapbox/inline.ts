@@ -1,5 +1,5 @@
 import type { ScrapboxLine, ScrapboxRange } from "./parser.js";
-// The scanner vocabulary -- per-parse instantiation, deferred matches, the
+// The scanner vocabulary -- input-bound instantiation, deferred matches, the
 // monotonic cursor -- lives in its own module; see its header for why each
 // exists.
 import {
@@ -7,8 +7,8 @@ import {
   inlineMatchText,
   instantiateInlinePattern,
   type InlinePattern,
+  type InlineScanner,
   type InlineScannerFactory,
-  type InlinePatternScanner,
   type InlineScanMatch,
 } from "./inline-scanner-kit.js";
 
@@ -108,6 +108,13 @@ export type ScrapboxInlineNode =
 interface InlineMatcher {
   nestedAllowed: boolean;
   patterns: InlinePattern[];
+  /**
+   * A grammar whose validity depends on where the cursor IS -- not merely on
+   * positions at or after it -- cannot use the cached-candidate contract, so
+   * the driver asks this afresh at every cursor. A candidate returned here
+   * loses every same-position tie to pattern candidates.
+   */
+  matchAtSegmentStart?: (text: string, cursor: number) => InlineScanMatch | null;
   create: (raw: string, from: number) => ScrapboxInlineNode;
 }
 
@@ -217,36 +224,27 @@ function isExternalLinkToken(text: string, start: number, end: number): boolean 
 
 function createBracketedImageScanner(linkFirst: boolean, doubleBracket = false): InlineScannerFactory {
   return {
-    createScanner() {
-      let source = "";
+    createScanner(text) {
       const openingMarker = doubleBracket ? "[[" : "[";
       const closingMarker = doubleBracket ? "]]" : "]";
-      const closesNotationAt = (text: string, position: number) =>
+      const closesNotationAt = (position: number) =>
         text.startsWith(closingMarker, position) && (!doubleBracket || text[position + closingMarker.length] !== "]");
       const findWhitespace = (from: number) => {
-        for (let position = from; position < source.length; position += 1) {
-          if (isWhitespace(source[position]!)) return position;
+        for (let position = from; position < text.length; position += 1) {
+          if (isWhitespace(text[position]!)) return position;
         }
         return -1;
       };
       const findNonWhitespace = (from: number) => {
-        for (let position = from; position < source.length; position += 1) {
-          if (!isWhitespace(source[position]!)) return position;
+        for (let position = from; position < text.length; position += 1) {
+          if (!isWhitespace(text[position]!)) return position;
         }
         return -1;
       };
-      let nextClosing = createMonotonicCursor((from) => source.indexOf(closingMarker, from));
-      let nextQuestion = createMonotonicCursor((from) => source.indexOf("?", from));
-      let nextWhitespace = createMonotonicCursor(findWhitespace);
-      let nextNonWhitespace = createMonotonicCursor(findNonWhitespace);
-
-      const setSource = (text: string) => {
-        source = text;
-        nextClosing = createMonotonicCursor((from) => source.indexOf(closingMarker, from));
-        nextQuestion = createMonotonicCursor((from) => source.indexOf("?", from));
-        nextWhitespace = createMonotonicCursor(findWhitespace);
-        nextNonWhitespace = createMonotonicCursor(findNonWhitespace);
-      };
+      const nextClosing = createMonotonicCursor((from) => text.indexOf(closingMarker, from));
+      const nextQuestion = createMonotonicCursor((from) => text.indexOf("?", from));
+      const nextWhitespace = createMonotonicCursor(findWhitespace);
+      const nextNonWhitespace = createMonotonicCursor(findNonWhitespace);
 
       const tokenEnd = (from: number) => {
         const closing = nextClosing(from);
@@ -257,8 +255,7 @@ function createBracketedImageScanner(linkFirst: boolean, doubleBracket = false):
       };
 
       return {
-        exec(text, from) {
-          if (text !== source) setSource(text);
+        next(from) {
           let opening = text.indexOf(openingMarker, from);
 
           while (opening !== -1) {
@@ -268,7 +265,7 @@ function createBracketedImageScanner(linkFirst: boolean, doubleBracket = false):
 
             const firstIsImage = !linkFirst && isImageUrlToken(text, firstStart, firstEnd, nextQuestion);
             const firstIsLink = linkFirst && isExternalLinkToken(text, firstStart, firstEnd);
-            if (closesNotationAt(text, firstEnd)) {
+            if (closesNotationAt(firstEnd)) {
               // A one-token double-bracket image retains the existing
               // strongImage discriminator. This scanner changes only the
               // observed two-token, src-first form.
@@ -287,7 +284,7 @@ function createBracketedImageScanner(linkFirst: boolean, doubleBracket = false):
             const secondStart = nextNonWhitespace(firstEnd);
             if (secondStart === -1) return null;
             const secondEnd = tokenEnd(secondStart);
-            if (secondEnd !== -1 && closesNotationAt(text, secondEnd)) {
+            if (secondEnd !== -1 && closesNotationAt(secondEnd)) {
               const secondMatches = linkFirst
                 ? isImageUrlToken(text, secondStart, secondEnd, nextQuestion)
                 : isExternalLinkToken(text, secondStart, secondEnd);
@@ -318,46 +315,48 @@ const decorationMarkerCharacters = '!"#%&\'()*+,-./{|}<>_~';
 // ahead of the single-character alternative. Tracking its reachable closing
 // points keeps the greedy/backtracking choice while avoiding re-walking an
 // unclosed suffix for every marker.
-const decorationScanner: InlinePatternScanner = {
-  exec(text, from) {
-    let opening = text.indexOf("[", from);
+const decorationScanner: InlineScannerFactory = {
+  createScanner: (text) => ({
+    next(from) {
+      let opening = text.indexOf("[", from);
 
-    while (opening !== -1) {
-      let markerEnd = opening + 1;
-      while (decorationMarkerCharacters.includes(text[markerEnd])) markerEnd += 1;
-      if (markerEnd === opening + 1 || text[markerEnd] !== " ") {
-        opening = text.indexOf("[", opening + 1);
-        continue;
-      }
-
-      let contentCursor = markerEnd + 1;
-      let hasContent = false;
-      let nestedOpening = -1;
-      let lastClosing = -1;
-      while (contentCursor < text.length) {
-        if (text[contentCursor] === "]") {
-          if (hasContent) lastClosing = contentCursor;
-          // The nested alternative can consume this bracket only when the
-          // most recent `[` has non-bracket content before it. Otherwise this
-          // is the outer terminator (or the candidate is invalid). Keeping
-          // `lastClosing` mirrors the regexp's greedy backtracking choice.
-          if (nestedOpening === -1 || nestedOpening === contentCursor - 1) break;
-          nestedOpening = -1;
-          contentCursor += 1;
+      while (opening !== -1) {
+        let markerEnd = opening + 1;
+        while (decorationMarkerCharacters.includes(text[markerEnd])) markerEnd += 1;
+        if (markerEnd === opening + 1 || text[markerEnd] !== " ") {
+          opening = text.indexOf("[", opening + 1);
           continue;
         }
-        hasContent = true;
-        if (text[contentCursor] === "[") nestedOpening = contentCursor;
-        contentCursor += 1;
+
+        let contentCursor = markerEnd + 1;
+        let hasContent = false;
+        let nestedOpening = -1;
+        let lastClosing = -1;
+        while (contentCursor < text.length) {
+          if (text[contentCursor] === "]") {
+            if (hasContent) lastClosing = contentCursor;
+            // The nested alternative can consume this bracket only when the
+            // most recent `[` has non-bracket content before it. Otherwise this
+            // is the outer terminator (or the candidate is invalid). Keeping
+            // `lastClosing` mirrors the regexp's greedy backtracking choice.
+            if (nestedOpening === -1 || nestedOpening === contentCursor - 1) break;
+            nestedOpening = -1;
+            contentCursor += 1;
+            continue;
+          }
+          hasContent = true;
+          if (text[contentCursor] === "[") nestedOpening = contentCursor;
+          contentCursor += 1;
+        }
+        if (lastClosing !== -1) return { 0: text.slice(opening, lastClosing + 1), index: opening };
+        if (contentCursor === text.length) return null;
+
+        opening = text.indexOf("[", opening + 1);
       }
-      if (lastClosing !== -1) return { 0: text.slice(opening, lastClosing + 1), index: opening };
-      if (contentCursor === text.length) return null;
 
-      opening = text.indexOf("[", opening + 1);
-    }
-
-    return null;
-  },
+      return null;
+    },
+  }),
 };
 
 // An inline formula ends on its line. Prefer the first ` ]` whose space is
@@ -365,35 +364,13 @@ const decorationScanner: InlinePatternScanner = {
 // searches advance independently: sharing them would either change their
 // meanings or reintroduce a quadratic scan on a different failure path.
 const formulaScanner: InlineScannerFactory = {
-  createScanner() {
-    let source = "";
-    let nextTerminator = (from: number) => nextLineTerminator(source, from);
-    let nextSpacedClosing = createMonotonicCursor((from) => source.indexOf(" ]", from));
-    let nextBareClosing = createMonotonicCursor((from) => source.indexOf("]", from));
-
-    const setSource = (text: string) => {
-      source = text;
-      // `nextLineTerminator` returns the first of four independently searched
-      // terminators. Keep that same minimum-of-four meaning, but make each
-      // search monotonic too: otherwise a present `\n` still leaves its three
-      // absent peers rescanning the whole tail for every candidate.
-      const nextLf = createMonotonicCursor((from) => source.indexOf("\n", from));
-      const nextCr = createMonotonicCursor((from) => source.indexOf("\r", from));
-      const nextLineSeparator = createMonotonicCursor((from) => source.indexOf("\u2028", from));
-      const nextParagraphSeparator = createMonotonicCursor((from) => source.indexOf("\u2029", from));
-      nextTerminator = (from) => {
-        const positions = [nextLf(from), nextCr(from), nextLineSeparator(from), nextParagraphSeparator(from)].filter(
-          (position) => position !== -1,
-        );
-        return positions.length === 0 ? -1 : Math.min(...positions);
-      };
-      nextSpacedClosing = createMonotonicCursor((from) => source.indexOf(" ]", from));
-      nextBareClosing = createMonotonicCursor((from) => source.indexOf("]", from));
-    };
+  createScanner(text) {
+    const nextTerminator = createMonotonicCursor((from) => nextLineTerminator(text, from));
+    const nextSpacedClosing = createMonotonicCursor((from) => text.indexOf(" ]", from));
+    const nextBareClosing = createMonotonicCursor((from) => text.indexOf("]", from));
 
     return {
-      exec(text, from) {
-        if (text !== source) setSource(text);
+      next(from) {
         let opening = text.indexOf("[$ ", from);
 
         while (opening !== -1) {
@@ -425,36 +402,12 @@ const formulaScanner: InlineScannerFactory = {
 // `]]` on the same line and `\]*` greedily absorbs the rest of that closing
 // bracket run.
 const strongScanner: InlineScannerFactory = {
-  createScanner() {
-    let source = "";
-    let nextTerminator = (from: number) => nextLineTerminator(source, from);
-    let nextClosing = createMonotonicCursor((from) => source.indexOf("]]", from));
-
-    const setSource = (text: string) => {
-      source = text;
-      // `nextLineTerminator` returns the first of four independently searched
-      // terminators. Keep that same minimum-of-four meaning, but make each
-      // search monotonic too: otherwise a present `\n` still leaves its three
-      // absent peers rescanning the whole tail for every candidate.
-      const nextLf = createMonotonicCursor((from) => source.indexOf("\n", from));
-      const nextCr = createMonotonicCursor((from) => source.indexOf("\r", from));
-      const nextLineSeparator = createMonotonicCursor((from) => source.indexOf("\u2028", from));
-      const nextParagraphSeparator = createMonotonicCursor((from) => source.indexOf("\u2029", from));
-      nextTerminator = (from) => {
-        const positions = [nextLf(from), nextCr(from), nextLineSeparator(from), nextParagraphSeparator(from)].filter(
-          (position) => position !== -1,
-        );
-        return positions.length === 0 ? -1 : Math.min(...positions);
-      };
-      nextClosing = createMonotonicCursor((from) => source.indexOf("]]", from));
-    };
+  createScanner(text) {
+    const nextTerminator = createMonotonicCursor((from) => nextLineTerminator(text, from));
+    const nextClosing = createMonotonicCursor((from) => text.indexOf("]]", from));
 
     return {
-      exec(text, from) {
-        // This scanner is instantiated for each parse. Resetting here keeps a
-        // cursor from becoming a plausible offset if that driver contract ever
-        // changes and reuses a scanner for another input.
-        if (text !== source) setSource(text);
+      next(from) {
         let opening = text.indexOf("[[", from);
 
         while (opening !== -1) {
@@ -501,71 +454,61 @@ const strongScanner: InlineScannerFactory = {
 // The latter preserves `[` in a label, which is the behaviour mbox wants, but
 // a failing exec rescans the rest of an unclosed input from every subsequent
 // `[`.
-const hrefFirstUrlScanner: InlinePatternScanner = {
-  exec(text, from) {
-    let opening = text.indexOf("[", from);
+const hrefFirstUrlScanner: InlineScannerFactory = {
+  createScanner: (text) => ({
+    next(from) {
+      let opening = text.indexOf("[", from);
 
-    while (opening !== -1) {
-      const urlStart = opening + 1;
-      const schemeLength = text.startsWith("http://", urlStart) ? 7 : text.startsWith("https://", urlStart) ? 8 : 0;
-      if (schemeLength === 0) {
-        opening = text.indexOf("[", opening + 1);
-        continue;
+      while (opening !== -1) {
+        const urlStart = opening + 1;
+        const schemeLength = text.startsWith("http://", urlStart) ? 7 : text.startsWith("https://", urlStart) ? 8 : 0;
+        if (schemeLength === 0) {
+          opening = text.indexOf("[", opening + 1);
+          continue;
+        }
+
+        let urlEnd = urlStart;
+        while (
+          urlEnd < text.length &&
+          !isWhitespace(text[urlEnd]) &&
+          text[urlEnd] !== "[" &&
+          text[urlEnd] !== "]"
+        ) {
+          urlEnd += 1;
+        }
+        if (urlEnd <= urlStart + schemeLength || urlEnd === text.length || !isWhitespace(text[urlEnd])) {
+          opening = text.indexOf("[", opening + 1);
+          continue;
+        }
+
+        let contentStart = urlEnd;
+        while (contentStart < text.length && isWhitespace(text[contentStart])) contentStart += 1;
+        let closing = text.indexOf("]", contentStart);
+        if (closing === -1) return null;
+        // The legacy regexp's final non-whitespace character can itself be a
+        // closing bracket, so `]]` terminates after the second bracket.
+        if (text[closing + 1] === "]") closing += 1;
+        if (!isWhitespace(text[closing - 1])) return { 0: text.slice(opening, closing + 1), index: opening };
+
+        // Every candidate before this closing bracket has the same trailing
+        // whitespace, so none can match. Skip them together rather than
+        // repeatedly searching the same suffix.
+        opening = text.indexOf("[", closing + 1);
       }
 
-      let urlEnd = urlStart;
-      while (
-        urlEnd < text.length &&
-        !isWhitespace(text[urlEnd]) &&
-        text[urlEnd] !== "[" &&
-        text[urlEnd] !== "]"
-      ) {
-        urlEnd += 1;
-      }
-      if (urlEnd <= urlStart + schemeLength || urlEnd === text.length || !isWhitespace(text[urlEnd])) {
-        opening = text.indexOf("[", opening + 1);
-        continue;
-      }
-
-      let contentStart = urlEnd;
-      while (contentStart < text.length && isWhitespace(text[contentStart])) contentStart += 1;
-      let closing = text.indexOf("]", contentStart);
-      if (closing === -1) return null;
-      // The legacy regexp's final non-whitespace character can itself be a
-      // closing bracket, so `]]` terminates after the second bracket.
-      if (text[closing + 1] === "]") closing += 1;
-      if (!isWhitespace(text[closing - 1])) return { 0: text.slice(opening, closing + 1), index: opening };
-
-      // Every candidate before this closing bracket has the same trailing
-      // whitespace, so none can match. Skip them together rather than
-      // repeatedly searching the same suffix.
-      opening = text.indexOf("[", closing + 1);
-    }
-
-    return null;
-  },
+      return null;
+    },
+  }),
 };
 const contentFirstUrlRegExp = /\[[^[\]]*[^\s]\s+https?:\/\/[^\s\[\]]+\]/;
 const bracketedUrlRegExp = /\[https?:\/\/[^\s\[\]]+\]/;
 const bareUrlScanner: InlineScannerFactory = {
-  createScanner() {
-    let source = "";
-    let nextHttp = createMonotonicCursor((from) => source.indexOf("http://", from));
-    let nextHttps = createMonotonicCursor((from) => source.indexOf("https://", from));
-
-    const setSource = (text: string) => {
-      source = text;
-      nextHttp = createMonotonicCursor((from) => source.indexOf("http://", from));
-      nextHttps = createMonotonicCursor((from) => source.indexOf("https://", from));
-    };
+  createScanner(text) {
+    const nextHttp = createMonotonicCursor((from) => text.indexOf("http://", from));
+    const nextHttps = createMonotonicCursor((from) => text.indexOf("https://", from));
 
     return {
-      exec(text, from) {
-        // The inline driver creates one scanner for each parse and keeps its
-        // input fixed while advancing `from`, so normally these cursors are
-        // built once. Reset them if that contract changes: a cursor position
-        // from another document would otherwise be a plausible, wrong index.
-        if (text !== source) setSource(text);
+      next(from) {
         let http = nextHttp(from);
         let https = nextHttps(from);
 
@@ -606,6 +549,18 @@ const hashTagTokenRegExp = new RegExp(`^${hashTagTokenPattern}$`);
 
 function isHashTagCandidate(candidate: string): boolean {
   return hashTagTokenRegExp.test(candidate);
+}
+
+// The old slice-and-exec parser treated every segment start as line start for
+// hashtags. Preserve that boundary-only behavior without slicing: a tag at the
+// cursor is valid even after a consumed token, which the lookbehind pattern
+// above cannot see.
+function hashTagAtSegmentStart(text: string, cursor: number): InlineScanMatch | null {
+  if (text[cursor] !== "#") return null;
+  let end = cursor + 1;
+  while (end < text.length && !/\s/.test(text[end])) end += 1;
+  if (end === cursor + 1 || !isHashTagCandidate(text.slice(cursor, end))) return null;
+  return { index: cursor, resolve: () => text.slice(cursor, end) };
 }
 
 function textNode(value: string, from: number): ScrapboxTextNode {
@@ -802,26 +757,26 @@ const matchers: InlineMatcher[] = [
   },
   { nestedAllowed: true, patterns: [iconRegExp], create: createIconNode },
   { nestedAllowed: true, patterns: [internalLinkRegExp], create: createInternalLinkNode },
-  { nestedAllowed: true, patterns: [hashTagRegExp], create: createHashTagNode },
+  { nestedAllowed: true, patterns: [hashTagRegExp], matchAtSegmentStart: hashTagAtSegmentStart, create: createHashTagNode },
 ];
 
 /**
  * Parse the inline content of a single Scrapbox line into offset-aware nodes.
  *
  * Tokens are selected by their leftmost start position. Matcher order, then
- * pattern order, breaks ties at the same position. Each pattern owns a global
- * RegExp clone and caches its next match, so its scan position only advances
- * through this input once. `nested` content skips the matchers mbox does not
- * re-enter (code, decoration, strong).
+ * pattern order, breaks ties at the same position. Each pattern is bound to
+ * this input once and its next match is cached, so its scan position only
+ * advances through the input once. `nested` content skips the matchers mbox
+ * does not re-enter (code, decoration, strong).
  */
 export function parseScrapboxInline(text: string, base = 0): ScrapboxInlineNode[] {
   return parseScrapboxInlineNested(text, base, false);
 }
 
 function parseScrapboxInlineNested(text: string, base: number, nested: boolean): ScrapboxInlineNode[] {
-  interface PatternScanner {
-    pattern: RegExp | InlinePatternScanner;
-    next: InlineScanMatch | RegExpExecArray | null;
+  interface ScannerState {
+    scanner: InlineScanner;
+    next: InlineScanMatch | null;
     initialized: boolean;
   }
 
@@ -830,24 +785,24 @@ function parseScrapboxInlineNested(text: string, base: number, nested: boolean):
   // the type, not by discipline.
   interface Candidate {
     matcher: InlineMatcher;
-    match: InlineScanMatch | RegExpExecArray;
+    match: InlineScanMatch;
   }
 
-  // Every pattern is instantiated here, once per parse. That is the default
-  // structure for stateful scanners; explicit input-change resets additionally
-  // guard scanners that could otherwise reuse one document's positions for
-  // another when this driver contract changes.
-  const scanners = matchers.flatMap((matcher) =>
-    nested && !matcher.nestedAllowed
-      ? []
-      : matcher.patterns.map((pattern) => {
-          const scanner: PatternScanner = {
-            pattern: instantiateInlinePattern(pattern),
-            next: null,
-            initialized: false,
-          };
-          return { matcher, scanner };
-        }),
+  const activeMatchers = matchers.filter((matcher) => !nested || matcher.nestedAllowed);
+  // Every pattern is bound to this parse's input here, once. A scanner cannot
+  // read another document's positions, because it never sees another document.
+  const scanners = activeMatchers.flatMap((matcher) =>
+    matcher.patterns.map((pattern) => {
+      const state: ScannerState = {
+        scanner: instantiateInlinePattern(pattern, text),
+        next: null,
+        initialized: false,
+      };
+      return { matcher, state };
+    }),
+  );
+  const segmentStartMatchers = activeMatchers.flatMap((matcher) =>
+    matcher.matchAtSegmentStart === undefined ? [] : [{ matcher, matchAtSegmentStart: matcher.matchAtSegmentStart }],
   );
   const nodes: ScrapboxInlineNode[] = [];
 
@@ -855,34 +810,25 @@ function parseScrapboxInlineNested(text: string, base: number, nested: boolean):
   while (cursor < text.length) {
     let candidate: Candidate | null = null;
 
-    for (const { matcher, scanner } of scanners) {
-      // A cached match stays valid until it has been consumed. RegExp scanners
-      // only move their cloned lastIndex forward; custom scanners receive the
-      // same cursor explicitly.
-      if (!scanner.initialized || (scanner.next !== null && scanner.next.index < cursor)) {
-        if (scanner.pattern instanceof RegExp) {
-          scanner.pattern.lastIndex = cursor;
-          scanner.next = scanner.pattern.exec(text);
-        } else {
-          scanner.next = scanner.pattern.exec(text, cursor);
-        }
-        scanner.initialized = true;
+    for (const { matcher, state } of scanners) {
+      // A cached match stays valid until it has been consumed.
+      if (!state.initialized || (state.next !== null && state.next.index < cursor)) {
+        state.next = state.scanner.next(cursor);
+        state.initialized = true;
       }
 
-      const match = scanner.next;
+      const match = state.next;
       if (match !== null && (candidate === null || match.index < candidate.match.index)) {
         candidate = { matcher, match };
       }
+    }
 
-      // The old slice-and-exec parser treated every segment start as line
-      // start for hashtags. Preserve that boundary-only behavior without
-      // slicing: a tag at the cursor is valid even after a consumed token.
-      if (scanner.pattern instanceof RegExp && scanner.pattern.source === hashTagRegExp.source && text[cursor] === "#") {
-        let end = cursor + 1;
-        while (end < text.length && !/\s/.test(text[end])) end += 1;
-        if (end > cursor + 1 && isHashTagCandidate(text.slice(cursor, end)) && (candidate === null || cursor < candidate.match.index)) {
-          candidate = { matcher, match: { index: cursor, resolve: () => text.slice(cursor, end) } };
-        }
+    // Cursor-dependent grammars sit outside the cache above, so ask them
+    // afresh; their candidates lose same-position ties by the strict `<`.
+    for (const { matcher, matchAtSegmentStart } of segmentStartMatchers) {
+      const match = matchAtSegmentStart(text, cursor);
+      if (match !== null && (candidate === null || match.index < candidate.match.index)) {
+        candidate = { matcher, match };
       }
     }
 
