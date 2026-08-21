@@ -45,7 +45,7 @@ The [guide](./docs/guide.md) covers the rest of the public API:
 - Reacting to edits, React integration, and passing your own CodeMirror `extensions`
 - `readOnly: true` — a non-editing, always-rendered display mode, not a security boundary for untrusted input
 - Writing plugins and whole notations, and testing them with `@futaba-soft/mbox/testing`
-- Styling: default presentation themes, `.mbox-*` class names, CSS variables
+- Styling: default presentation themes with `--mbox-*` CSS variable overrides
 - What counts as supported API, and troubleshooting
 
 For working on mbox itself, see [CONTRIBUTING.md](https://github.com/futaba-soft/mbox/blob/main/CONTRIBUTING.md) and [TESTING.md](https://github.com/futaba-soft/mbox/blob/main/TESTING.md).
