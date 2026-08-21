@@ -1,8 +1,9 @@
-import { createContentMarkSpec, type MboxDecorationSpec, type MboxPlugin } from "../../editor/plugin.js";
+import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
 import type { MboxActiveLineNumbers } from "../../editor/focused-line.js";
+import { createInlineStyleKitSpecs } from "../inline-style-kit/index.js";
 import type { ScrapboxInlineNode } from "./inline.js";
 import { collectScrapboxInlineNodeResults } from "./inline-walker.js";
-import type { ScrapboxDocument, ScrapboxRange } from "./parser.js";
+import type { ScrapboxDocument } from "./parser.js";
 import { getScrapboxDocumentFromState } from "./parser-cache.js";
 import { scrapboxBlockLineNumbers } from "./visible-lines.js";
 
@@ -22,34 +23,14 @@ export const scrapboxDecorationClassNames = {
   code: scrapboxCodeClassName,
 };
 
-function markSpec(range: ScrapboxRange, className: string): MboxDecorationSpec[] {
-  return [createContentMarkSpec(range.from, range.to, className)];
-}
-
-function hideSpec(range: ScrapboxRange): MboxDecorationSpec[] {
-  return [{ type: "replace", from: range.from, to: range.to }];
-}
-
-function decorationContentClassName(decos: string[]): string {
-  const classNames = [scrapboxDecorationClassName];
-  for (const deco of decos) {
-    if (deco.startsWith("*-")) classNames.push(scrapboxStrongClassName, `${scrapboxStrongLevelClassNamePrefix}-${deco.slice(2)}`);
-    else if (deco === "/") classNames.push(scrapboxEmphasisClassName);
-    else if (deco === "-") classNames.push(scrapboxStrikethroughClassName);
-    else if (deco === "_") classNames.push(scrapboxUnderlineClassName);
-  }
-  return classNames.join(" ");
-}
-
 /**
  * The class names that must survive onto the active (revealed) line: the strong
  * weight and its font-size, plus italic, strikethrough and underline. mbox
  * keeps all of these while you edit the text: dropping them on focus would
- * change the glyphs under the cursor and reflow the line. Only the raw
- * markers are revealed; the
- * decoration's own styling is unchanged. Returns an empty string when the node
- * carries none of the preserved styles (all four decoration styles qualify, so
- * in practice this is empty only for a decoration with no recognised deco char).
+ * change the styling under the cursor, and the weight/size ones would also
+ * reflow the line. Returns an empty string when the node carries none of the
+ * preserved styles (all four decoration styles qualify, so in practice this is
+ * empty only for a decoration with no recognised deco char).
  */
 function persistentContentClassName(decos: string[]): string {
   const classNames: string[] = [];
@@ -63,47 +44,57 @@ function persistentContentClassName(decos: string[]): string {
   return classNames.join(" ");
 }
 
+function decorationContentClassName(decos: string[]): string {
+  const persistent = persistentContentClassName(decos);
+  return persistent ? `${scrapboxDecorationClassName} ${persistent}` : scrapboxDecorationClassName;
+}
+
 /**
  * Build the decoration specs for one inline node.
  *
- * On the active (revealed) line we emit nothing that hides syntax — the raw
- * markers stay visible and editable — and keep only the font-size mark, so the
- * text does not shrink under the cursor. Off the active line every marker is
- * hidden and the full styling is applied.
+ * On the active (revealed) line nothing hides syntax. Inline code returns to
+ * fully literal text. Strong and decoration keep their content styling --
+ * bold, italic, strikethrough, underline and font size -- while showing the
+ * raw markers: the styling stays stable under the cursor, and the weight and
+ * size would otherwise also reflow the line on focus. Off the active line the
+ * markers are hidden and the full styling is applied, through the same
+ * inline-style kit the other notations use.
  */
 function collectInlineSpecs(node: ScrapboxInlineNode, active: boolean): MboxDecorationSpec[] {
   switch (node.type) {
-    case "text":
-      return [];
-    case "code":
+    case "code": {
       if (active) return [];
-      return [
-        ...hideSpec(node.openingMarker),
-        ...hideSpec(node.closingMarker),
-        ...markSpec(node.content, scrapboxCodeClassName),
-      ];
+      // An empty "``" has no content the style kit assigns semantics to;
+      // hide its markers directly.
+      if (node.content.from === node.content.to) {
+        return [
+          { type: "replace", ...node.openingMarker },
+          { type: "replace", ...node.closingMarker },
+        ];
+      }
+      return createInlineStyleKitSpecs(
+        { openMarker: node.openingMarker, content: node.content, closeMarker: node.closingMarker, className: scrapboxCodeClassName },
+        true,
+      );
+    }
     case "strong":
       // `[[text]]` is bold with no size change; the bold weight survives onto the
       // active line (its markers stay raw) so it does not un-bold under the
       // cursor. Children carry any nested marks through the shared inline walker.
-      if (active) return markSpec(node.content, scrapboxStrongClassName);
-      return [
-        ...hideSpec(node.openingMarker),
-        ...hideSpec(node.closingMarker),
-        ...markSpec(node.content, scrapboxStrongClassName),
-      ];
-    case "decoration":
-      if (active) {
-        const className = persistentContentClassName(node.decos);
-        return className ? markSpec(node.content, className) : [];
-      }
-      return [
-        ...hideSpec(node.openingMarker),
-        ...hideSpec(node.closingMarker),
-        ...markSpec(node.content, decorationContentClassName(node.decos)),
-      ];
+      return createInlineStyleKitSpecs(
+        { openMarker: node.openingMarker, content: node.content, closeMarker: node.closingMarker, className: scrapboxStrongClassName },
+        !active,
+      );
+    case "decoration": {
+      const className = active ? persistentContentClassName(node.decos) : decorationContentClassName(node.decos);
+      if (className === "") return [];
+      return createInlineStyleKitSpecs(
+        { openMarker: node.openingMarker, content: node.content, closeMarker: node.closingMarker, className },
+        !active,
+      );
+    }
     default:
-      // Link nodes are handled by the scrapbox link plugin, not here.
+      // Text needs no styling; link-shaped nodes are the link plugin's.
       return [];
   }
 }
@@ -113,8 +104,9 @@ function createScrapboxDecorationSpecs(
   activeLines: MboxActiveLineNumbers,
 ): MboxDecorationSpec[] {
   // Code and table blocks stay fully literal regardless of focus. Active lines
-  // are not skipped outright: they still keep the font-size mark (see
-  // {@link collectInlineSpecs}) so large text does not shrink under the cursor.
+  // are not skipped outright: strong and decoration keep their content styling
+  // (see {@link collectInlineSpecs}) so styled text does not change under the
+  // cursor.
   const blockLineNumbers = scrapboxBlockLineNumbers(document);
 
   return document.lines.flatMap((line) => {

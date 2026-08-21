@@ -19,38 +19,51 @@ function specsFor(input: string, activeLines: Iterable<number> = noActiveLines) 
 describe("createScrapboxDecorationSpecs", () => {
   it("hides bold decoration markers and marks the content", () => {
     expect(specsFor("[* bold]")).toEqual([
+      expect.objectContaining({ type: "mark", from: 3, to: 7 }),
       { type: "replace", from: 0, to: 3 },
       { type: "replace", from: 7, to: 8 },
-      expect.objectContaining({ type: "mark", from: 3, to: 7 }),
     ]);
-    expect(("className" in specsFor("[* bold]")[2] ? (specsFor("[* bold]")[2] as { className: string }).className : "")).toContain(scrapboxStrongClassName);
+    expect(("className" in specsFor("[* bold]")[0] ? (specsFor("[* bold]")[0] as { className: string }).className : "")).toContain(scrapboxStrongClassName);
   });
 
   it("maps decoration characters to italic and strikethrough classes", () => {
-    expect(("className" in specsFor("[/ i]")[2] ? (specsFor("[/ i]")[2] as { className: string }).className : "")).toContain(scrapboxEmphasisClassName);
-    expect(("className" in specsFor("[- s]")[2] ? (specsFor("[- s]")[2] as { className: string }).className : "")).toContain(scrapboxStrikethroughClassName);
+    expect(("className" in specsFor("[/ i]")[0] ? (specsFor("[/ i]")[0] as { className: string }).className : "")).toContain(scrapboxEmphasisClassName);
+    expect(("className" in specsFor("[- s]")[0] ? (specsFor("[- s]")[0] as { className: string }).className : "")).toContain(scrapboxStrikethroughClassName);
   });
 
   it("reflects the asterisk level so bigger headings can be sized", () => {
-    expect(("className" in specsFor("[* a]")[2] ? (specsFor("[* a]")[2] as { className: string }).className : "")).toContain(`${scrapboxStrongLevelClassNamePrefix}-1`);
-    expect(("className" in specsFor("[**** a]")[2] ? (specsFor("[**** a]")[2] as { className: string }).className : "")).toContain(`${scrapboxStrongLevelClassNamePrefix}-4`);
+    expect(("className" in specsFor("[* a]")[0] ? (specsFor("[* a]")[0] as { className: string }).className : "")).toContain(`${scrapboxStrongLevelClassNamePrefix}-1`);
+    expect(("className" in specsFor("[**** a]")[0] ? (specsFor("[**** a]")[0] as { className: string }).className : "")).toContain(`${scrapboxStrongLevelClassNamePrefix}-4`);
   });
 
   it("hides inline code markers and marks the content", () => {
     expect(specsFor("`x`")).toEqual([
+      { type: "mark", from: 1, to: 2, className: scrapboxCodeClassName, inclusiveStart: true, inclusiveEnd: true },
       { type: "replace", from: 0, to: 1 },
       { type: "replace", from: 2, to: 3 },
-      { type: "mark", from: 1, to: 2, className: scrapboxCodeClassName, inclusiveStart: true, inclusiveEnd: true },
     ]);
+  });
+
+  it("hides both markers of an empty inline code without an empty mark", () => {
+    // "``" has an empty content range, which the style kit deliberately leaves
+    // meaningless; the branch hides the markers directly.
+    expect(specsFor("``")).toEqual([
+      { type: "replace", from: 0, to: 1 },
+      { type: "replace", from: 1, to: 2 },
+    ]);
+  });
+
+  it("leaves an empty inline code fully literal on its active line", () => {
+    expect(specsFor("``", [1])).toEqual([]);
   });
 
   it("hides strong markers built from double brackets", () => {
     const specs = specsFor("[[s]]");
 
     expect(specs).toEqual([
+      { type: "mark", from: 2, to: 3, className: scrapboxStrongClassName, inclusiveStart: true, inclusiveEnd: true },
       { type: "replace", from: 0, to: 2 },
       { type: "replace", from: 3, to: 5 },
-      { type: "mark", from: 2, to: 3, className: scrapboxStrongClassName, inclusiveStart: true, inclusiveEnd: true },
     ]);
   });
 
@@ -58,9 +71,9 @@ describe("createScrapboxDecorationSpecs", () => {
     const specs = specsFor("1. `x`");
 
     expect(specs).toEqual([
+      { type: "mark", from: 4, to: 5, className: scrapboxCodeClassName, inclusiveStart: true, inclusiveEnd: true },
       { type: "replace", from: 3, to: 4 },
       { type: "replace", from: 5, to: 6 },
-      { type: "mark", from: 4, to: 5, className: scrapboxCodeClassName, inclusiveStart: true, inclusiveEnd: true },
     ]);
   });
 
