@@ -1,5 +1,12 @@
-import { EditorSelection, type ChangeSpec, type EditorState, type Line, type SelectionRange } from "@codemirror/state";
-import type { EditorView, KeyBinding } from "@codemirror/view";
+import {
+  EditorSelection,
+  type ChangeSpec,
+  type EditorState,
+  type Line,
+  type SelectionRange,
+  type TransactionSpec,
+} from "@codemirror/state";
+import type { EditorView } from "@codemirror/view";
 import type { MboxPlugin } from "../../editor/plugin.js";
 import { getScrapboxDocumentFromState } from "./parser-cache.js";
 import { scrapboxBlockLineNumbers } from "./visible-lines.js";
@@ -9,13 +16,6 @@ const whitespaceOnlyRegExp = /^\s+$/;
 const indentUnit = " ";
 const leadingWhitespaceRegExp = /^\s/;
 const leadingWhitespaceRunRegExp = /^\s*/;
-
-interface ScrapboxEdit {
-  changes?: ChangeSpec | ChangeSpec[];
-  selection?: EditorSelection | SelectionRange;
-  userEvent?: string;
-  scrollIntoView?: boolean;
-}
 
 /** Number of leading whitespace characters (one per Scrapbox indent level). */
 function leadingWhitespaceLength(text: string): number {
@@ -42,12 +42,12 @@ function selectionLineEnd(range: SelectionRange): number {
   return range.empty ? range.to : Math.max(range.from, range.to - 1);
 }
 
-function createScrapboxIndentEdit(state: EditorState): ScrapboxEdit {
+function createScrapboxIndentEdit(state: EditorState): TransactionSpec {
   const changes: ChangeSpec[] = selectedLines(state).map((line) => ({ from: line.from, insert: indentUnit }));
   return { changes, userEvent: "input.indent", scrollIntoView: true };
 }
 
-function createScrapboxOutdentEdit(state: EditorState): ScrapboxEdit | null {
+function createScrapboxOutdentEdit(state: EditorState): TransactionSpec | null {
   const changes: ChangeSpec[] = [];
   for (const line of selectedLines(state)) {
     if (leadingWhitespaceRegExp.test(state.doc.sliceString(line.from, line.to))) {
@@ -58,7 +58,7 @@ function createScrapboxOutdentEdit(state: EditorState): ScrapboxEdit | null {
   return changes.length === 0 ? null : { changes, userEvent: "delete.dedent", scrollIntoView: true };
 }
 
-function createScrapboxBackspaceIndentEdit(state: EditorState): ScrapboxEdit | null {
+function createScrapboxBackspaceIndentEdit(state: EditorState): TransactionSpec | null {
   if (state.selection.ranges.length !== 1) {
     return null;
   }
@@ -83,7 +83,7 @@ function createScrapboxBackspaceIndentEdit(state: EditorState): ScrapboxEdit | n
   };
 }
 
-function createScrapboxLineStartEdit(state: EditorState): ScrapboxEdit | null {
+function createScrapboxLineStartEdit(state: EditorState): TransactionSpec | null {
   let anyIndent = false;
 
   const selection = EditorSelection.create(
@@ -107,7 +107,7 @@ function createScrapboxLineStartEdit(state: EditorState): ScrapboxEdit | null {
   return { selection, scrollIntoView: true };
 }
 
-function createScrapboxEnterEmptyListEdit(state: EditorState): ScrapboxEdit | null {
+function createScrapboxEnterEmptyListEdit(state: EditorState): TransactionSpec | null {
   if (state.selection.ranges.length !== 1) {
     return null;
   }
@@ -134,15 +134,23 @@ function createScrapboxEnterEmptyListEdit(state: EditorState): ScrapboxEdit | nu
   };
 }
 
+/** Dispatch a built edit, or fall through (false) when there is none. */
+function dispatchEdit(view: EditorView, edit: TransactionSpec | null): boolean {
+  if (!edit) {
+    return false;
+  }
+
+  view.dispatch(edit);
+  return true;
+}
+
 /**
  * Indent every line touched by the selection by one Scrapbox indent level
  * (a single leading space). The selection is mapped through the insertions so
  * the cursor stays with its text.
  */
 export function indentScrapboxLines(view: EditorView): boolean {
-  const edit = createScrapboxIndentEdit(view.state);
-  view.dispatch(view.state.update(edit));
-  return true;
+  return dispatchEdit(view, createScrapboxIndentEdit(view.state));
 }
 
 /**
@@ -151,13 +159,7 @@ export function indentScrapboxLines(view: EditorView): boolean {
  * key can fall through to other handlers.
  */
 export function outdentScrapboxLines(view: EditorView): boolean {
-  const edit = createScrapboxOutdentEdit(view.state);
-  if (!edit) {
-    return false;
-  }
-
-  view.dispatch(view.state.update(edit));
-  return true;
+  return dispatchEdit(view, createScrapboxOutdentEdit(view.state));
 }
 
 /**
@@ -169,13 +171,7 @@ export function outdentScrapboxLines(view: EditorView): boolean {
  * deletion) whenever the caret is not a plain cursor within the indent.
  */
 export function backspaceScrapboxIndent(view: EditorView): boolean {
-  const edit = createScrapboxBackspaceIndentEdit(view.state);
-  if (!edit) {
-    return false;
-  }
-
-  view.dispatch(view.state.update(edit));
-  return true;
+  return dispatchEdit(view, createScrapboxBackspaceIndentEdit(view.state));
 }
 
 /**
@@ -185,13 +181,7 @@ export function backspaceScrapboxIndent(view: EditorView): boolean {
  * true line start via the default line-boundary motion.
  */
 export function scrapboxLineStart(view: EditorView): boolean {
-  const edit = createScrapboxLineStartEdit(view.state);
-  if (!edit) {
-    return false;
-  }
-
-  view.dispatch(view.state.update(edit));
-  return true;
+  return dispatchEdit(view, createScrapboxLineStartEdit(view.state));
 }
 
 /**
@@ -203,13 +193,7 @@ export function scrapboxLineStart(view: EditorView): boolean {
  * selections and code/table block bodies.
  */
 export function enterScrapboxEmptyList(view: EditorView): boolean {
-  const edit = createScrapboxEnterEmptyListEdit(view.state);
-  if (!edit) {
-    return false;
-  }
-
-  view.dispatch(view.state.update(edit));
-  return true;
+  return dispatchEdit(view, createScrapboxEnterEmptyListEdit(view.state));
 }
 
 export function scrapboxIndentPlugin(): MboxPlugin {
