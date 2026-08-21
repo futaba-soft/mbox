@@ -1,12 +1,32 @@
 {
-  "observedAt": "2026-07-31",
-  "method": "Typed into a page in a personal Cosense project, with the caret on another line so it rendered idle. A screenshot of the rendered screen was examined. No developer tools, network traffic, or scripts were inspected. `linkTarget` is absent because it was not observable from the screen. An absent `facts` key means unobserved; `null` means observed and absent. The filler text placed around syntax during observation was replaced with ASCII; the syntax under observation remains as entered.",
-  "location": "A scratch page in a personal Cosense project, deleted after the observation.",
+  "observedAt": "2026-08-21",
+  "method": "Entered into a page in a personal Cosense project via an agent driving Chrome, with the caret moved to another line so every line rendered idle. Screenshots of the rendered screen were examined; link targets were read from the browser status bar while hovering, without navigating. No developer tools, page source, DOM inspection, network traffic, or scripts were used. An absent `facts` key means unobserved; `null` means observed and absent. The filler text placed around syntax during observation was replaced with ASCII; the syntax under observation remains as entered. The `a]b` case repeats and agrees with a 2026-07-31 screenshot-only observation of the same input.",
+  "location": "A scratch page in a personal Cosense project, kept at the time of recording.",
   "cases": [
     {
       "input": "see https://example.com/a]b too",
-      "observed": "The link colouring covered https://example.com/a]b in full, including the `]` and the `b` after it. The text before it and the text after it stayed plain. The bare URL does not stop at a closing bracket.",
-      "facts": { "linkedText": "https://example.com/a]b" }
+      "observed": "The link colouring covered https://example.com/a]b in full, including the `]` and the `b` after it. The status bar showed the same string as the target. The bare URL does not stop at a closing bracket.",
+      "facts": { "linkedText": "https://example.com/a]b", "linkTarget": "https://example.com/a]b" }
+    },
+    {
+      "input": "see https://example.com/a[b]c too",
+      "observed": "The link colouring covered https://example.com/a[b]c in full, brackets included. The status bar showed the same string as the target.",
+      "facts": { "linkedText": "https://example.com/a[b]c", "linkTarget": "https://example.com/a[b]c" }
+    },
+    {
+      "input": "see https://example.com/a)b too",
+      "observed": "The link colouring covered https://example.com/a)b in full. A closing parenthesis is not a terminator. The status bar showed the same string as the target.",
+      "facts": { "linkedText": "https://example.com/a)b", "linkTarget": "https://example.com/a)b" }
+    },
+    {
+      "input": "see https://] too",
+      "observed": "https://] was coloured and underlined as a link, `]` included, but hovering repeatedly never showed a target URL in the status bar.",
+      "facts": { "linkedText": "https://]", "linkTarget": null }
+    },
+    {
+      "input": "see https:// too",
+      "observed": "https:// stayed the same grey as the surrounding text, with no link colouring or underline, and hovering showed no target.",
+      "facts": { "linkedText": null, "linkTarget": null }
     }
   ]
 }

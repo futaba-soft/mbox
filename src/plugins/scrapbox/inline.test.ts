@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { parseScrapboxInline } from "./inline.js";
+import { parseScrapboxInline, type ScrapboxExternalLinkNode } from "./inline.js";
 import { collectScrapboxInlineNodeResults } from "./inline-walker.js";
 import { parseScrapboxDocument } from "./parser.js";
 
@@ -51,6 +51,43 @@ const observedInlineImageHostFixturePath = resolve(
   dirname(fileURLToPath(import.meta.url)),
   "../../../tests/fixtures/scrapbox/inline-image-host.observed.json",
 );
+
+type ObservedInlineBareUrlFixture = {
+  cases: Array<{
+    input: string;
+    facts: { linkedText?: string | null; linkTarget?: string | null };
+  }>;
+};
+
+const observedInlineBareUrlFixturePath = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../../tests/fixtures/scrapbox/inline-bare-url.observed.json",
+);
+
+function readObservedInlineBareUrlFixture(): ObservedInlineBareUrlFixture {
+  return JSON.parse(readFileSync(observedInlineBareUrlFixturePath, "utf8")) as ObservedInlineBareUrlFixture;
+}
+
+function expectObservedInlineBareUrlFacts(fixture: ObservedInlineBareUrlFixture): void {
+  for (const { input, facts } of fixture.cases) {
+    if (!("linkedText" in facts)) continue;
+
+    const link = parseScrapboxInline(input).find(
+      (node): node is ScrapboxExternalLinkNode => node.type === "externalLink",
+    );
+    if (facts.linkedText === null) {
+      expect(link, input).toBeUndefined();
+      continue;
+    }
+    expect(link !== undefined, input).toBe(true);
+    expect(input.slice(link!.from, link!.to), input).toBe(facts.linkedText);
+    // A null linkTarget records that upstream showed no target; mbox still
+    // links the run (the decided deviation), so only a string is compared.
+    if (typeof facts.linkTarget === "string") {
+      expect(link!.href, input).toBe(facts.linkTarget);
+    }
+  }
+}
 
 function readObservedInlineFormulaFixture(): ObservedInlineFormulaFixture {
   return JSON.parse(readFileSync(observedInlineFormulaFixturePath, "utf8")) as ObservedInlineFormulaFixture;
@@ -1103,30 +1140,38 @@ describe("parseScrapboxInline across parses", () => {
   });
 });
 
-// Where a bare URL ends, as mbox reads it TODAY.
+// Where a bare URL ends: at whitespace, and nowhere else.
 //
-// This is a regression test, not a record of upstream behaviour: it makes no
-// claim that any of these answers is right. It exists so that the performance
-// work on this scanner can show it changed no meaning. Changing an expectation
-// here to match upstream belongs to the work list's item 4-8, once that
-// observation has been made and approved.
-describe("where a bare url ends (pinned as-is, not as correct)", () => {
+// Decided from the observed fixture (inline-bare-url.observed.json) under the
+// owner's simplicity-first rule: the href is the whole scanned run, with no
+// re-derivation. One recorded deviation: upstream styles "https://]" as a
+// link without an observable target, while mbox links it to the run itself
+// rather than special-casing a target-free link.
+describe("where a bare url ends (observed: whitespace only)", () => {
   function first(input: string) {
     const [node] = parseScrapboxInline(input);
     return { type: node.type, from: node.from, to: node.to, href: "href" in node ? node.href : undefined };
   }
 
   it.each([
-    // The matched run reaches the next whitespace; the href is trimmed from it
-    // afterwards, so the node can be wider than its own href.
-    ["https://e.test/a]b", { type: "externalLink", from: 0, to: 18, href: "https://e.test/a" }],
-    ["https://e.test/a[b]c", { type: "externalLink", from: 0, to: 20, href: "https://e.test/a[b" }],
-    // A closing paren is NOT a terminator.
-    ["https://e.test/a)b", { type: "externalLink", from: 0, to: 18, href: "https://e.test/a)b" }],
-    ["https://e.test/x", { type: "externalLink", from: 0, to: 16, href: "https://e.test/x" }],
-    ["http://e.test/x", { type: "externalLink", from: 0, to: 15, href: "http://e.test/x" }],
-  ])("reads %s the same way", (input, expected) => {
-    expect(first(input)).toEqual(expected);
+    ["https://e.test/a]b", 18],
+    ["https://e.test/a[b]c", 20],
+    // A closing paren is not a terminator either.
+    ["https://e.test/a)b", 18],
+    ["https://e.test/x", 16],
+    ["http://e.test/x", 15],
+    ["https://]", 9],
+  ])("links the whole run of %s", (input, to) => {
+    expect(first(input)).toEqual({ type: "externalLink", from: 0, to, href: input });
+  });
+
+  it("gives a bare link no separate label, so the href is what renders", () => {
+    expect(parseScrapboxInline("https://e.test/a]b")[0]).toMatchObject({
+      href: "https://e.test/a]b",
+      content: "",
+      hrefRange: { from: 0, to: 18 },
+      contentRange: null,
+    });
   });
 
   it("does not require a word boundary before the scheme", () => {
@@ -1154,5 +1199,17 @@ describe("where a bare url ends (pinned as-is, not as correct)", () => {
       { type: "externalLink", from: 0, to: 18, href: "https://e.test/x" },
       { type: "text", from: 18, to: 22 },
     ]);
+  });
+
+  it("uses every observed bare-url fact", () => {
+    expectObservedInlineBareUrlFacts(readObservedInlineBareUrlFixture());
+  });
+
+  it("would fail when one observed bare-url fact changes", () => {
+    const altered = readObservedInlineBareUrlFixture();
+    const fact = altered.cases.find(({ facts }) => typeof facts.linkedText === "string")?.facts;
+    if (!fact || typeof fact.linkedText !== "string") throw new Error("fixture needs one linkedText fact");
+    fact.linkedText = `${fact.linkedText} `;
+    expect(() => expectObservedInlineBareUrlFacts(altered)).toThrow();
   });
 });

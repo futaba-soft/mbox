@@ -649,21 +649,31 @@ function createInternalLinkNode(raw: string, from: number): ScrapboxInternalLink
   };
 }
 
-function createExternalLinkNode(raw: string, from: number): ScrapboxExternalLinkNode | ScrapboxTextNode {
-  const bracketed = raw.startsWith("[") && raw.endsWith("]");
-  const inner = bracketed ? raw.slice(1, -1) : raw;
-  const innerBase = bracketed ? from + 1 : from;
-  const isHrefFirst = (bracketed ? /^https?:\/\/[^\s\[\]]/ : /^https?:\/\/[^\s\]]/).test(inner);
-  const hrefMatch = (
-    isHrefFirst
-      ? bracketed
-        ? /^https?:\/\/[^\s\[\]]+/
-        : /^https?:\/\/[^\s\]]+/
-      : bracketed
-        ? /https?:\/\/[^\s\[\]]+$/
-        : /https?:\/\/[^\s\]]+$/
-  ).exec(inner);
-  if (hrefMatch === null) return textNode(raw, from);
+function createExternalLinkNode(raw: string, from: number): ScrapboxExternalLinkNode {
+  // A bare URL is the whole scanned run: Scrapbox ends it at whitespace only
+  // (fixture inline-bare-url.observed.json), so there is nothing to re-derive.
+  // One recorded deviation: upstream styles a content-free run like
+  // "https://]" as a link without an observable target, while mbox links it
+  // to the run itself -- the uniform rule wins over reproducing that gap.
+  if (!raw.startsWith("[")) {
+    return {
+      type: "externalLink",
+      from,
+      to: from + raw.length,
+      bracketed: false,
+      href: raw,
+      content: "",
+      hrefRange: { from, to: from + raw.length },
+      contentRange: null,
+    };
+  }
+
+  const inner = raw.slice(1, -1);
+  const innerBase = from + 1;
+  const isHrefFirst = /^https?:\/\/[^\s\[\]]/.test(inner);
+  // Every bracketed pattern's grammar guarantees a scheme-led run on the
+  // matched side, so this exec cannot fail.
+  const hrefMatch = (isHrefFirst ? /^https?:\/\/[^\s\[\]]+/ : /https?:\/\/[^\s\[\]]+$/).exec(inner)!;
 
   const href = hrefMatch[0];
   const hrefStart = innerBase + hrefMatch.index;
@@ -680,7 +690,7 @@ function createExternalLinkNode(raw: string, from: number): ScrapboxExternalLink
     type: "externalLink",
     from,
     to: from + raw.length,
-    bracketed,
+    bracketed: true,
     href,
     content,
     hrefRange,
