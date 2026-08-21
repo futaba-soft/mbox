@@ -1,7 +1,11 @@
 import type { Completion, CompletionContext, CompletionResult } from "@codemirror/autocomplete";
 import type { EditorState } from "@codemirror/state";
 import type { MboxPlugin } from "../../editor/plugin.js";
-import { createCompletionKitPlugin, type CompletionKitPreviewReplacement } from "../completion-kit/index.js";
+import {
+  createCompletionKitPlugin,
+  type CompletionKitOption,
+  type CompletionKitPreviewReplacement,
+} from "../completion-kit/index.js";
 import { getScrapboxDocumentFromState } from "./parser-cache.js";
 import { scrapboxBlockLineNumbers } from "./visible-lines.js";
 
@@ -47,10 +51,6 @@ export interface ScrapboxActiveToken {
   /** Token bounds relative to the line: the whole `[ … ]` / `#tag` to replace. */
   from: number;
   to: number;
-}
-
-interface ScrapboxCompletionOption extends Completion {
-  iconUrl?: string;
 }
 
 // Inside `[`, up to the caret, with no bracket in between — a page-link token.
@@ -120,7 +120,7 @@ export function createScrapboxCompletionSource(
       to: line.from + token.to,
       filter: false,
       options: candidates.map(
-        (candidate): ScrapboxCompletionOption => ({
+        (candidate): CompletionKitOption => ({
           label: candidate.title,
           apply: wrapCandidate(candidate.title, token.kind),
           type: "text",

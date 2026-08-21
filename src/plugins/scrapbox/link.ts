@@ -1,5 +1,5 @@
 import { WidgetType } from "@codemirror/view";
-import { createContentMarkSpec, type MboxDecorationSpec, type MboxPlugin, type MboxThemeSpec } from "../../editor/plugin.js";
+import { createContentMarkSpec, type MboxDecorationSpec, type MboxPlugin } from "../../editor/plugin.js";
 import type { MboxActiveLineNumbers } from "../../editor/focused-line.js";
 import type { ScrapboxInlineNode } from "./inline.js";
 import { collectScrapboxInlineNodeResults } from "./inline-walker.js";
@@ -64,15 +64,7 @@ export type ScrapboxPageExistsResolver = (pageName: string) => boolean;
 export interface ScrapboxLinkPluginOptions {
   iconUrl?: ScrapboxIconUrlResolver;
   pageUrl?: ScrapboxPageUrlResolver;
-  /**
-   * Test whether a page reference exists from its raw name. `[Page]` passes
-   * `"Page"`, `[/proj/Page]` passes `"/proj/Page"`, and `#tag` passes `"tag"`;
-   * normalization is the consumer's responsibility. Returning `false` adds
-   * {@link scrapboxPageMissingClassName}; omitting the resolver adds no class.
-   * Called synchronously per page-reference node on every decoration rebuild,
-   * so it must be cheap, pure, side-effect free, and non-async. Dispatch a
-   * transaction after existence data changes to reflect updates immediately.
-   */
+  /** See {@link ScrapboxPageExistsResolver} for the contract and constraints. */
   pageExists?: ScrapboxPageExistsResolver;
 }
 
@@ -169,45 +161,38 @@ function replaceWithWidget(from: number, to: number, widget: WidgetType): MboxDe
   return { type: "replace", from, to, widget };
 }
 
-interface ScrapboxLinkResolvers {
-  iconUrl?: ScrapboxIconUrlResolver;
-  pageUrl?: ScrapboxPageUrlResolver;
-  /**
-   * Test whether a page reference exists from its raw name. `[Page]` passes
-   * `"Page"`, `[/proj/Page]` passes `"/proj/Page"`, and `#tag` passes `"tag"`;
-   * normalization is the consumer's responsibility. Returning `false` adds
-   * {@link scrapboxPageMissingClassName}; omitting the resolver adds no class.
-   * Called synchronously per page-reference node on every decoration rebuild,
-   * so it must be cheap, pure, side-effect free, and non-async. Dispatch a
-   * transaction after existence data changes to reflect updates immediately.
-   */
-  pageExists?: ScrapboxPageExistsResolver;
-}
-
 /**
  * Build the href for an internal page reference. When a `pageUrl` resolver is
- * given the consumer owns the whole URL (raw `name` passed through); otherwise
- * fall back to the default `./name` (or the raw `/proj/name` for a root ref).
+ * given the consumer owns the whole URL (raw `name` passed through, not
+ * normalized); otherwise fall back to the default `./name` (or the raw
+ * `/proj/name` for a root ref).
  */
 export function pageHref(name: string, pathType: "root" | "relative", pageUrl?: ScrapboxPageUrlResolver): string {
   if (pageUrl) return pageUrl(name);
+  // Collapsing the leading run of slashes, backslashes and whitespace to one
+  // "/" is the default resolver's origin boundary: it keeps a root reference
+  // like "//evil.com" or "/\evil.com" from being read as a protocol-relative
+  // URL that leaves the page's origin.
   return pathType === "root" ? name.replace(/^[/\\\t\n\r]+/, "/") : `./${name}`;
 }
 
-function withMissingPageClass(baseClassName: string, pageName: string, resolvers: ScrapboxLinkResolvers): string {
-  return resolvers.pageExists?.(pageName) === false ? `${baseClassName} ${scrapboxPageMissingClassName}` : baseClassName;
+function withMissingPageClass(baseClassName: string, pageName: string, options: ScrapboxLinkPluginOptions): string {
+  return options.pageExists?.(pageName) === false ? `${baseClassName} ${scrapboxPageMissingClassName}` : baseClassName;
 }
 
 /**
  * The text a link-shaped inline node contributes after this module renders it.
- * Keeping this beside the widgets makes their visible labels a single
- * responsibility: consumers such as table measurement project this function's
- * result instead of reimplementing Scrapbox link grammar.
+ * This is the single definition of the visible labels: the widgets below and
+ * consumers such as table measurement both read it instead of restating
+ * Scrapbox link grammar. (A repeated icon is the one divergence: the widget
+ * repeats the anchor in the DOM, while this projection repeats the text.)
  */
+function linkDisplayText(node: Extract<ScrapboxInlineNode, { type: "icon" | "internalLink" | "externalLink" | "hashTag" }>): string;
+function linkDisplayText(node: ScrapboxInlineNode): string | undefined;
 function linkDisplayText(node: ScrapboxInlineNode): string | undefined {
   switch (node.type) {
     case "icon":
-      return (node.path.split("/").pop() ?? node.path).repeat(node.repeatCount);
+      return iconDisplayName(node.path).repeat(node.repeatCount);
     case "internalLink":
       return node.href;
     case "externalLink":
@@ -275,30 +260,30 @@ export function projectScrapboxLinkDisplayValue(
  * text *and* the icon image side by side is a dual-render this plugin does not
  * attempt.
  */
-function collectLinkSpecs(node: ScrapboxInlineNode, resolvers: ScrapboxLinkResolvers, active: boolean): MboxDecorationSpec[] {
+function collectLinkSpecs(node: ScrapboxInlineNode, options: ScrapboxLinkPluginOptions, active: boolean): MboxDecorationSpec[] {
   switch (node.type) {
     case "icon": {
       if (active) return [];
-      const href = pageHref(node.path, node.pathType, resolvers.pageUrl);
+      const href = pageHref(node.path, node.pathType, options.pageUrl);
       const name = iconDisplayName(node.path);
       return [
         replaceWithWidget(
           node.from,
           node.to,
           // Pass the raw icon name straight through; the consumer builds the URL.
-          new ScrapboxIconWidget(href, name!, resolvers.iconUrl?.(node.path), node.repeatCount),
+          new ScrapboxIconWidget(href, name, options.iconUrl?.(node.path), node.repeatCount),
         ),
       ];
     }
     case "internalLink": {
-      const className = withMissingPageClass(scrapboxLinkClassName, node.href, resolvers);
+      const className = withMissingPageClass(scrapboxLinkClassName, node.href, options);
       if (active) return [createContentMarkSpec(node.from, node.to, className)];
-      const href = pageHref(node.href, node.pathType, resolvers.pageUrl);
+      const href = pageHref(node.href, node.pathType, options.pageUrl);
       return [
         replaceWithWidget(
           node.from,
           node.to,
-          new ScrapboxLinkWidget(href, node.href, className, false),
+          new ScrapboxLinkWidget(href, linkDisplayText(node), className, false),
         ),
       ];
     }
@@ -309,20 +294,20 @@ function collectLinkSpecs(node: ScrapboxInlineNode, resolvers: ScrapboxLinkResol
         replaceWithWidget(
           node.from,
           node.to,
-          new ScrapboxLinkWidget(node.href, node.content || node.href, className, true),
+          new ScrapboxLinkWidget(node.href, linkDisplayText(node), className, true),
         ),
       ];
     }
     case "hashTag": {
       // A hashtag is an internal page reference too, so it shares `pageUrl`
       // (relative fallback `./tag`). The display keeps the leading `#`.
-      const className = withMissingPageClass(scrapboxHashTagClassName, node.href, resolvers);
+      const className = withMissingPageClass(scrapboxHashTagClassName, node.href, options);
       if (active) return [createContentMarkSpec(node.from, node.to, className)];
       return [
         replaceWithWidget(
           node.from,
           node.to,
-          new ScrapboxLinkWidget(pageHref(node.href, "relative", resolvers.pageUrl), `#${node.href}`, className, false),
+          new ScrapboxLinkWidget(pageHref(node.href, "relative", options.pageUrl), linkDisplayText(node), className, false),
         ),
       ];
     }
@@ -335,31 +320,31 @@ function isStrongIcon(node: ScrapboxInlineNode): node is Extract<ScrapboxInlineN
   return node.type === "strong" && node.children.length === 1 && node.children[0]?.type === "icon";
 }
 
-function collectLineLinkSpecs(nodes: ScrapboxInlineNode[], resolvers: ScrapboxLinkResolvers, active: boolean): MboxDecorationSpec[] {
+function collectLineLinkSpecs(nodes: ScrapboxInlineNode[], options: ScrapboxLinkPluginOptions, active: boolean): MboxDecorationSpec[] {
   return nodes.flatMap((node) => {
     if (isStrongIcon(node)) {
       const icon = node.children[0];
       if (active) return [{ type: "widget" as const, from: node.from, side: -1, widget: new ScrapboxStrongIconMeasureWidget() }];
-      const href = pageHref(icon.path, icon.pathType, resolvers.pageUrl);
+      const href = pageHref(icon.path, icon.pathType, options.pageUrl);
       const name = iconDisplayName(icon.path);
-      return [replaceWithWidget(node.from, node.to, new ScrapboxIconWidget(href, name, resolvers.iconUrl?.(icon.path), icon.repeatCount, true))];
+      return [replaceWithWidget(node.from, node.to, new ScrapboxIconWidget(href, name, options.iconUrl?.(icon.path), icon.repeatCount, true))];
     }
-    const own = collectLinkSpecs(node, resolvers, active);
-    return node.type === "decoration" || node.type === "strong" ? [...own, ...collectLineLinkSpecs(node.children, resolvers, active)] : own;
+    const own = collectLinkSpecs(node, options, active);
+    return node.type === "decoration" || node.type === "strong" ? [...own, ...collectLineLinkSpecs(node.children, options, active)] : own;
   });
 }
 
 function createScrapboxLinkSpecs(
   document: ScrapboxDocument,
   activeLines: MboxActiveLineNumbers,
-  resolvers: ScrapboxLinkResolvers = {},
+  options: ScrapboxLinkPluginOptions = {},
 ): MboxDecorationSpec[] {
   const skippedLineNumbers = scrapboxLinkSkippedLineNumbers(document);
 
   return document.lines.flatMap((line) => {
     if (skippedLineNumbers.has(line.line)) return [];
     const active = activeLines.has(line.line);
-    return collectLineLinkSpecs(line.inline, resolvers, active);
+    return collectLineLinkSpecs(line.inline, options, active);
   });
 }
 
@@ -395,11 +380,7 @@ export function scrapboxLinkPlugin(options: ScrapboxLinkPluginOptions = {}): Mbo
     name: "scrapbox/link",
     decorations: (context) => {
       const document = getScrapboxDocumentFromState(context.state);
-      return createScrapboxLinkSpecs(document, context.activeLineNumbers, {
-        iconUrl: options.iconUrl,
-        pageUrl: options.pageUrl,
-        pageExists: options.pageExists,
-      });
+      return createScrapboxLinkSpecs(document, context.activeLineNumbers, options);
     },
   };
 }

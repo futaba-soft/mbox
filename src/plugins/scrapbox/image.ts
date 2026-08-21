@@ -1,4 +1,4 @@
-import type { MboxDecorationSpec, MboxPlugin, MboxThemeSpec } from "../../editor/plugin.js";
+import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
 import type { MboxActiveLineNumbers } from "../../editor/focused-line.js";
 import {
   ImageKitMeasureWidget,
@@ -56,10 +56,6 @@ export interface ScrapboxImagePluginOptions {
   renderMode?: ScrapboxImageRenderMode;
   resolveSrc?: ScrapboxImageSrcResolver;
 }
-
-const defaultOptions: Required<Pick<ScrapboxImagePluginOptions, "renderMode">> = {
-  renderMode: "token",
-};
 
 // Intentionally broader than inline classification: the public resolver may
 // be called directly with arbitrary strings, and its documented compatibility
@@ -140,7 +136,7 @@ function createScrapboxImageSpecs(
   // preview configurations), unlike page/external links. Code blocks are raw
   // too, so this provider uses the complete block skip set.
   const blockLineNumbers = scrapboxBlockLineNumbers(document);
-  const renderMode = options.renderMode ?? defaultOptions.renderMode;
+  const renderMode = options.renderMode ?? "token";
   const resolveSrc = options.resolveSrc ?? defaultScrapboxImageSrcResolver;
 
   return document.lines.flatMap((line) => {
