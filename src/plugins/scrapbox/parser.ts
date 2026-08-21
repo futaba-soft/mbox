@@ -16,8 +16,11 @@ export interface ScrapboxLine {
   /** Syntax-facing end; excludes only the CR in a CRLF terminator. */
   logicalTo: number;
   indent: number;
+  /** Lexical line classification; the later code/table block grouping does not change it. */
   listType: ScrapboxListType;
+  /** The leading-indentation range, not a general syntax-marker range. */
   marker: ScrapboxRange;
+  /** The post-indent range; a number-list marker stays inside it but is excluded from `inline`. */
   content: ScrapboxRange;
   number: number | null;
   numberMarker: ScrapboxRange | null;
@@ -37,6 +40,11 @@ export interface ScrapboxCodeBlock {
   indent: number;
   fileName: string;
   openerLine: ScrapboxLine;
+  /**
+   * Body line records; each `content` starts after ALL indentation, not after
+   * only the block's one required indent level, so the code body is
+   * `body.from + block.indent + 1` to `body.logicalTo`.
+   */
   bodyLines: ScrapboxLine[];
 }
 
@@ -48,6 +56,11 @@ export interface ScrapboxTableBlock {
   bodyLines: ScrapboxLine[];
 }
 
+/**
+ * The shared line-oriented parse model the decorators read -- not a complete
+ * syntax tree. Quote and command lines, for example, are re-derived from the
+ * raw text by their providers rather than represented here.
+ */
 export interface ScrapboxDocument {
   lines: ScrapboxLine[];
   codeBlocks: ScrapboxCodeBlock[];
@@ -161,11 +174,12 @@ function detectBlocks(
     }
 
     if (isCode) {
+      const fileName = contentText.slice(codeBlockPrefix.length);
       codeBlocks.push({
         type: "codeBlock",
-        kind: contentText.slice(codeBlockPrefix.length) === "tex" || contentText.slice(codeBlockPrefix.length) === "latex" ? "formula" : "code",
+        kind: fileName === "tex" || fileName === "latex" ? "formula" : "code",
         indent: openerLine.indent,
-        fileName: contentText.slice(codeBlockPrefix.length),
+        fileName,
         openerLine,
         bodyLines,
       });
