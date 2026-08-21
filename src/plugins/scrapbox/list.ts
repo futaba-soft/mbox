@@ -1,5 +1,5 @@
 import { WidgetType } from "@codemirror/view";
-import type { MboxDecorationSpec, MboxPlugin, MboxThemeSpec } from "../../editor/plugin.js";
+import type { MboxDecorationSpec, MboxPlugin } from "../../editor/plugin.js";
 import type { ScrapboxDocument } from "./parser.js";
 import { getScrapboxDocumentFromState } from "./parser-cache.js";
 import { scrapboxBlockLineNumbers } from "./visible-lines.js";
@@ -91,35 +91,35 @@ const scrapboxBulletSlotWidth = scrapboxIndentLevelWidth;
  */
 const scrapboxBulletDotSize = 0.4;
 
-export const scrapboxListClassNames = {
-  line: scrapboxListLineClassName,
-};
-
 export interface ScrapboxListClassNames {
   line: string;
   bullet: string;
   number: string;
 }
 
+export const scrapboxListClassNames = {
+  line: scrapboxListLineClassName,
+  bullet: scrapboxBulletClassName,
+  number: scrapboxNumberClassName,
+} satisfies ScrapboxListClassNames;
+
 /**
  * Build the list decorations for a parsed document.
  *
- * Following the markdown list plugin, this never replaces or resizes the raw
- * indent whitespace: the leading spaces/tabs are left completely untouched, so
- * the content keeps exactly the same horizontal position whether or not the
- * line is focused (revealed). The bullet is a class on the content span; its
- * dot is painted by an absolutely-positioned `::before` (see the theme below)
- * that occupies no inline width, so it can never shift the text either.
+ * Each leading indent space is replaced by a fixed-width widget box while the
+ * document text stays untouched, so the raw whitespace never renders as
+ * editable/selectable text and half/full-width spaces indent identically.
+ * The innermost box is the bullet slot; its dot is painted by an
+ * absolutely-positioned `::after` (see the theme below) that occupies no
+ * inline width. A number list instead keeps its raw `N. ` marker, only
+ * tinted.
  *
  * Unlike the other scrapbox plugins, the bullet is kept on the active
  * (focused) line too: it hides no syntax, so there is nothing to reveal and
  * the dot stays visible while the cursor is on the line. Only code and table
  * blocks are skipped.
  */
-function createScrapboxListSpecs(
-  document: ScrapboxDocument,
-  classNames: ScrapboxListClassNames,
-): MboxDecorationSpec[] {
+function createScrapboxListSpecs(document: ScrapboxDocument): MboxDecorationSpec[] {
   const skippedLineNumbers = scrapboxBlockLineNumbers(document);
 
   return document.lines.flatMap((line) => {
@@ -129,8 +129,8 @@ function createScrapboxListSpecs(
 
     // Hang a soft-wrapped bullet line by its total indent width so the wrapped
     // continuation lines up with the item text instead of sliding back under the
-    // bullet. The indent is drawn with fixed-em widgets (outer levels
-    // 1.5em, the innermost bullet slot 1.0em), so the hang is that same em sum.
+    // bullet. The indent is drawn with fixed-em widgets (every level 1.5em,
+    // bullet slot included), so the hang is that same em sum.
     // The number list keeps its raw marker, handled separately.
     const bulletHangEm =
       line.listType === "bullet" ? (line.indent - 1) * scrapboxIndentLevelWidth + scrapboxBulletSlotWidth : null;
@@ -139,7 +139,7 @@ function createScrapboxListSpecs(
       {
         type: "line",
         from: line.from,
-        className: classNames.line,
+        className: scrapboxListLineClassName,
         attributes: {
           [scrapboxIndentAttribute]: String(line.indent),
           ...(bulletHangEm !== null ? { style: `--mbox-scrapbox-list-hang: ${bulletHangEm}em` } : {}),
@@ -156,7 +156,7 @@ function createScrapboxListSpecs(
         type: "mark",
         from: numberMarker.from,
         to: numberMarker.to,
-        className: classNames.number,
+        className: scrapboxNumberClassName,
       });
     } else {
       // Replace the leading indent whitespace with one fixed-width box per
@@ -164,9 +164,8 @@ function createScrapboxListSpecs(
       // half/full-width spaces indent identically. Replacing on both focus
       // states keeps the content column stable when the line is revealed, and
       // the document text is untouched so caret/backspace/indent still work.
-      // The innermost box is the bullet slot (it carries the dot, one Scrapbox
-      // bullet-slot — 1.0em — left of the text); the outer boxes are full-width
-      // indent steps. (A bullet line always has indent >= 1.)
+      // The innermost box is the bullet slot that carries the dot; the outer
+      // boxes are plain indent steps. (A bullet line always has indent >= 1.)
       for (let level = 0; level < line.indent; level += 1) {
         const from = line.marker.from + level;
         const innermost = level === line.indent - 1;
@@ -209,10 +208,9 @@ export function scrapboxListPlugin(): MboxPlugin {
         textIndent: "calc(var(--mbox-scrapbox-list-hang, 0px) * -1)",
         paddingLeft: "calc(6px + var(--mbox-scrapbox-list-hang, 0px))",
       },
-      // Each indent level is a fixed-width inline-block box painted in place of a
-      // raw space. The innermost box is the narrower bullet slot (its width is
-      // the dot-left-edge-to-text distance, 1.0em); the outer boxes are full
-      // 1.5em indent steps.
+      // Each indent level is a fixed-width inline-block box painted in place of
+      // a raw space, every one a uniform 1.5em step; the innermost box is the
+      // bullet slot.
       // `line-height: normal` keeps each box only as tall as the font's natural
       // height, not the editor's expanded line-height. Without it the inline-block
       // box grows to the full line box, and a caret parked at the line start
@@ -254,11 +252,6 @@ export function scrapboxListPlugin(): MboxPlugin {
       },
     },
     name: "scrapbox/list",
-    decorations: (context) =>
-      createScrapboxListSpecs(getScrapboxDocumentFromState(context.state), {
-        line: scrapboxListLineClassName,
-        bullet: scrapboxBulletClassName,
-        number: scrapboxNumberClassName,
-      }),
+    decorations: (context) => createScrapboxListSpecs(getScrapboxDocumentFromState(context.state)),
   };
 }

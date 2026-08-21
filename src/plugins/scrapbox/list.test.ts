@@ -9,14 +9,20 @@ import {
 import { createTestContext } from "../../editor/test-context.js";
 import type { MboxReplaceDecorationSpec } from "../../editor/plugin.js";
 
-const classNames = {
-  line: scrapboxListLineClassName,
-  bullet: scrapboxBulletClassName,
-  number: scrapboxNumberClassName,
-};
-
 const listSpecs = (doc: string) =>
   scrapboxListPlugin().decorations!(createTestContext(doc));
+
+describe("scrapboxListClassNames", () => {
+  it("matches ScrapboxListClassNames", () => {
+    // The public runtime catalog and the public type drifted apart once
+    // (the catalog shipped with only `line`); this pins them together.
+    expect(scrapboxListClassNames).toEqual({
+      line: scrapboxListLineClassName,
+      bullet: scrapboxBulletClassName,
+      number: scrapboxNumberClassName,
+    });
+  });
+});
 
 describe("createScrapboxListSpecs", () => {
   it("renders each indent level as a replace widget, not raw whitespace text", () => {
