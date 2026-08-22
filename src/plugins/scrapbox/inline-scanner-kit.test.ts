@@ -31,6 +31,17 @@ describe("lineSpan", () => {
     const forged: LineSpan = { start: 0, end: 1 };
     expect(forged.start).toBe(0);
   });
+
+  it("keeps the line-relative and document spaces structurally apart", () => {
+    const relative = lineSpan(0, 1);
+    // @ts-expect-error a line-relative span is not a document {from, to} range
+    const range: { from: number; to: number } = relative;
+    const documentRange = { from: 0, to: 1 };
+    // @ts-expect-error a document range is not a line-relative span
+    const span: LineSpan = documentRange;
+    expect(range).toBe(relative);
+    expect(span).toBe(documentRange);
+  });
 });
 
 describe("translateLineSpan", () => {
