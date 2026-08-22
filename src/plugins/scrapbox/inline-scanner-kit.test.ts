@@ -1,38 +1,58 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   createMonotonicCursor,
-  inlineMatchText,
-  instantiateInlinePattern,
-  type InlineScanner,
-  type InlineScannerFactory,
+  inlineMatchLexeme,
+  lineSpan,
+  regExpLexemeSource,
+  translateLineSpan,
   type InlineScanMatch,
+  type LineSpan,
 } from "./inline-scanner-kit.js";
 
 describe("InlineScanMatch", () => {
-  it("keeps a candidate's text unreadable without narrowing", () => {
-    const match = { index: 0, resolve: () => "x" } as InlineScanMatch;
-    // @ts-expect-error the union has no common text member to read
-    void match[0];
+  it("keeps a candidate's lexeme unreadable without narrowing", () => {
+    const match = { index: 0, resolveLexeme: () => "x" } as InlineScanMatch<string>;
+    // @ts-expect-error the union has no common lexeme member to read
+    void match.lexeme;
     // @ts-expect-error resolving requires narrowing to the deferred member
-    void match.resolve;
+    void match.resolveLexeme;
     expect(match.index).toBe(0);
   });
 });
 
-describe("instantiateInlinePattern", () => {
-  it("binds a RegExp to the parse input and searches from the requested position", () => {
-    const scanner = instantiateInlinePattern(/a/, "xaxa");
+describe("lineSpan", () => {
+  it("rejects an inverted span at its source", () => {
+    expect(() => lineSpan(3, 2)).toThrow();
+    expect(lineSpan(2, 2)).toMatchObject({ start: 2, end: 2 });
+  });
 
-    expect(scanner.next(0)).toMatchObject({ index: 1 });
-    expect(scanner.next(2)).toMatchObject({ index: 3 });
-    expect(scanner.next(4)).toBeNull();
+  it("is the only way to make a LineSpan: a bare literal does not type-check", () => {
+    // @ts-expect-error a hand-written {start, end} literal is not branded
+    const forged: LineSpan = { start: 0, end: 1 };
+    expect(forged.start).toBe(0);
+  });
+});
+
+describe("translateLineSpan", () => {
+  it("projects a relative span into an absolute {from, to} range", () => {
+    expect(translateLineSpan(10, lineSpan(2, 5))).toEqual({ from: 12, to: 15 });
+  });
+});
+
+describe("regExpLexemeSource", () => {
+  it("binds the parse input and searches from the requested position", () => {
+    const scanner = regExpLexemeSource(/a+/, (match, span) => ({ text: match[0], span })).createScanner("xaaxa");
+
+    expect(inlineMatchLexeme(scanner.next(0)!)).toMatchObject({ text: "aa", span: { start: 1, end: 3 } });
+    expect(inlineMatchLexeme(scanner.next(3)!)).toMatchObject({ text: "a" });
+    expect(scanner.next(5)).toBeNull();
   });
 
   it("never advances the source RegExp's own lastIndex", () => {
     // The wrapper drives a clone. If the source itself carried the position,
     // two parses sharing one pattern would share that position.
     const source = /a/g;
-    const scanner = instantiateInlinePattern(source, "aa");
+    const scanner = regExpLexemeSource(source, (_match, span) => span).createScanner("aa");
 
     scanner.next(0);
     scanner.next(1);
@@ -41,9 +61,9 @@ describe("instantiateInlinePattern", () => {
   });
 
   it("keeps two instances of one RegExp on separate positions", () => {
-    const source = /a/i;
-    const first = instantiateInlinePattern(source, "aba");
-    const second = instantiateInlinePattern(source, "aba");
+    const pattern = regExpLexemeSource(/a/i, (_match, span) => span);
+    const first = pattern.createScanner("aba");
+    const second = pattern.createScanner("aba");
 
     expect(first.next(1)).toMatchObject({ index: 2 });
     // The second instance has advanced nowhere, so the first `a` is intact.
@@ -51,40 +71,22 @@ describe("instantiateInlinePattern", () => {
   });
 
   it("preserves the RegExp's own flags", () => {
-    const scanner = instantiateInlinePattern(/A/i, "xa");
+    const scanner = regExpLexemeSource(/A/i, (_match, span) => span).createScanner("xa");
 
     expect(scanner.next(0)).toMatchObject({ index: 1 });
   });
-
-  it("hands a factory the parse input and builds a fresh scanner on every call", () => {
-    const createScanner = vi.fn((): InlineScanner => ({ next: () => null }));
-    const factory: InlineScannerFactory = { createScanner };
-
-    const first = instantiateInlinePattern(factory, "abc");
-    const second = instantiateInlinePattern(factory, "abc");
-
-    expect(createScanner).toHaveBeenCalledTimes(2);
-    expect(createScanner).toHaveBeenLastCalledWith("abc");
-    expect(first).not.toBe(second);
-  });
 });
 
-describe("inlineMatchText", () => {
-  it("reads the text a match already carries", () => {
-    expect(inlineMatchText({ 0: "abc", index: 2 })).toBe("abc");
+describe("inlineMatchLexeme", () => {
+  it("reads an eager match's lexeme", () => {
+    expect(inlineMatchLexeme({ index: 2, lexeme: "abc" })).toBe("abc");
   });
 
-  it("produces a deferred match's text on demand, once", () => {
-    const resolve = vi.fn(() => "abc");
+  it("produces a deferred match's lexeme on demand, once", () => {
+    const resolveLexeme = vi.fn(() => "abc");
 
-    expect(inlineMatchText({ index: 2, resolve })).toBe("abc");
-    expect(resolve).toHaveBeenCalledTimes(1);
-  });
-
-  it("reads a RegExp match array", () => {
-    const match = /b(c)/.exec("abc")!;
-
-    expect(inlineMatchText(match)).toBe("bc");
+    expect(inlineMatchLexeme({ index: 2, resolveLexeme })).toBe("abc");
+    expect(resolveLexeme).toHaveBeenCalledTimes(1);
   });
 });
 

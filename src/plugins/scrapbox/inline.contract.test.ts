@@ -11,9 +11,9 @@ vi.mock("./inline-scanner-kit.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./inline-scanner-kit.js")>();
   return {
     ...actual,
-    inlineMatchText: (match: Parameters<typeof actual.inlineMatchText>[0]) => {
+    inlineMatchLexeme: (match: Parameters<typeof actual.inlineMatchLexeme>[0]) => {
       materializations.push(match);
-      return actual.inlineMatchText(match);
+      return actual.inlineMatchLexeme(match);
     },
   };
 });

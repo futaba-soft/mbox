@@ -1,15 +1,17 @@
 import type { ScrapboxLine, ScrapboxRange } from "./parser.js";
-// The scanner vocabulary -- input-bound instantiation, deferred matches, the
-// monotonic cursor -- lives in its own module; see its header for why each
-// exists.
+// The scanner vocabulary -- input-bound instantiation, line-relative spans,
+// deferred lexemes, the monotonic cursor -- lives in its own module; see its
+// header for why each exists.
 import {
   createMonotonicCursor,
-  inlineMatchText,
-  instantiateInlinePattern,
-  type InlinePattern,
+  inlineMatchLexeme,
+  lineSpan,
+  regExpLexemeSource,
+  translateLineSpan,
+  type InlineScanMatch,
   type InlineScanner,
   type InlineScannerFactory,
-  type InlineScanMatch,
+  type LineSpan,
 } from "./inline-scanner-kit.js";
 
 export interface ScrapboxTextNode extends ScrapboxRange {
@@ -105,20 +107,28 @@ export type ScrapboxInlineNode =
   | ScrapboxIconNode
   | ScrapboxFormulaNode;
 
-interface InlineMatcher {
-  nestedAllowed: boolean;
-  patterns: InlinePattern[];
-  /**
-   * A grammar whose validity depends on where the cursor IS -- not merely on
-   * positions at or after it -- cannot use the cached-candidate contract, so
-   * the driver asks this afresh at every cursor. A candidate returned here
-   * loses every same-position tie to pattern candidates.
-   */
-  matchAtSegmentStart?: (text: string, cursor: number) => InlineScanMatch | null;
-  create: (raw: string, from: number) => ScrapboxInlineNode;
-}
+/**
+ * What a scanner proved about one token, in line-relative spans -- no strings
+ * are sliced until a candidate has won. The kinds are slightly finer than the
+ * node types (`href-first-link` vs `content-first-link`, `image` with an
+ * already-classified `src`) so that {@link materializeInlineLexeme} never has
+ * to re-discover which grammar matched: the scanner's knowledge crosses this
+ * boundary as data, and the builder is span arithmetic plus slicing.
+ */
+type InlineLexeme =
+  | { kind: "code"; span: LineSpan }
+  | { kind: "decoration"; span: LineSpan; content: LineSpan }
+  | { kind: "formula"; span: LineSpan; content: LineSpan }
+  | { kind: "strong"; span: LineSpan }
+  | { kind: "image"; span: LineSpan; src: LineSpan; link: LineSpan | null }
+  | { kind: "strong-image"; span: LineSpan; src: LineSpan }
+  | { kind: "href-first-link"; span: LineSpan; href: LineSpan; label: LineSpan | null }
+  | { kind: "content-first-link"; span: LineSpan; href: LineSpan; label: LineSpan }
+  | { kind: "bare-url"; span: LineSpan }
+  | { kind: "icon"; span: LineSpan }
+  | { kind: "internal-link"; span: LineSpan }
+  | { kind: "hash-tag"; span: LineSpan };
 
-const codeRegExp = /`.*?`/;
 const isWhitespace = (character: string) => /\s/.test(character);
 const nextLineTerminator = (text: string, from: number) => {
   for (let position = from; position < text.length; position += 1) {
@@ -215,7 +225,7 @@ function isExternalLinkToken(text: string, start: number, end: number): boolean 
   );
 }
 
-function createBracketedImageScanner(linkFirst: boolean, doubleBracket = false): InlineScannerFactory {
+function createBracketedImageScanner(linkFirst: boolean, doubleBracket = false): InlineScannerFactory<InlineLexeme> {
   return {
     createScanner(text) {
       const openingMarker = doubleBracket ? "[[" : "[";
@@ -273,8 +283,14 @@ function createBracketedImageScanner(linkFirst: boolean, doubleBracket = false):
               // inspects a third bracket; the two-token forms below instead
               // reject a longer closing run through closesNotationAt.
               if (firstIsImage && (!doubleBracket || bracketFree(firstStart, firstEnd))) {
-                const closing = firstEnd;
-                return { index: opening, resolve: () => text.slice(opening, closing + closingMarker.length) };
+                const span = lineSpan(opening, firstEnd + closingMarker.length);
+                const src = lineSpan(firstStart, firstEnd);
+                return {
+                  index: opening,
+                  lexeme: doubleBracket
+                    ? { kind: "strong-image", span, src }
+                    : { kind: "image", span, src, link: null },
+                };
               }
               opening = text.indexOf(openingMarker, opening + 1);
               continue;
@@ -292,8 +308,18 @@ function createBracketedImageScanner(linkFirst: boolean, doubleBracket = false):
                 ? isImageUrlToken(text, secondStart, secondEnd, nextQuestion)
                 : isExternalLinkToken(text, secondStart, secondEnd);
               if (secondMatches) {
-                const closing = secondEnd;
-                return { index: opening, resolve: () => text.slice(opening, closing + closingMarker.length) };
+                const span = lineSpan(opening, secondEnd + closingMarker.length);
+                const first = lineSpan(firstStart, firstEnd);
+                const second = lineSpan(secondStart, secondEnd);
+                // The scanner already classified which token is the image;
+                // that decision travels in the lexeme instead of being
+                // re-derived from the raw text.
+                return {
+                  index: opening,
+                  lexeme: linkFirst
+                    ? { kind: "image", span, src: second, link: first }
+                    : { kind: "image", span, src: first, link: second },
+                };
               }
             }
 
@@ -318,7 +344,7 @@ const decorationMarkerCharacters = '!"#%&\'()*+,-./{|}<>_~';
 // ahead of the single-character alternative. Tracking its reachable closing
 // points keeps the greedy/backtracking choice while avoiding re-walking an
 // unclosed suffix for every marker.
-const decorationScanner: InlineScannerFactory = {
+const decorationScanner: InlineScannerFactory<InlineLexeme> = {
   createScanner: (text) => ({
     next(from) {
       let opening = text.indexOf("[", from);
@@ -351,7 +377,16 @@ const decorationScanner: InlineScannerFactory = {
           if (text[contentCursor] === "[") nestedOpening = contentCursor;
           contentCursor += 1;
         }
-        if (lastClosing !== -1) return { 0: text.slice(opening, lastClosing + 1), index: opening };
+        if (lastClosing !== -1) {
+          return {
+            index: opening,
+            lexeme: {
+              kind: "decoration",
+              span: lineSpan(opening, lastClosing + 1),
+              content: lineSpan(markerEnd + 1, lastClosing),
+            },
+          };
+        }
         if (contentCursor === text.length) return null;
 
         opening = text.indexOf("[", opening + 1);
@@ -366,7 +401,7 @@ const decorationScanner: InlineScannerFactory = {
 // part of the content; if there is none, use the first bare `]`. The three
 // searches advance independently: sharing them would either change their
 // meanings or reintroduce a quadratic scan on a different failure path.
-const formulaScanner: InlineScannerFactory = {
+const formulaScanner: InlineScannerFactory<InlineLexeme> = {
   createScanner(text) {
     const nextTerminator = createMonotonicCursor((from) => nextLineTerminator(text, from));
     const nextSpacedClosing = createMonotonicCursor((from) => text.indexOf(" ]", from));
@@ -384,10 +419,20 @@ const formulaScanner: InlineScannerFactory = {
           const hasSpacedClosing = spacedClosing !== -1 && (lineEnd === -1 || spacedClosing + 1 < lineEnd);
           const hasBareClosing = bareClosing !== -1 && (lineEnd === -1 || bareClosing < lineEnd);
 
-          // Spaced always wins, even when a bare closer appears earlier.
+          // Spaced always wins, even when a bare closer appears earlier. The
+          // expression span excludes the spaced closer's space -- that
+          // distinction is decided here and travels in the lexeme.
           if (hasSpacedClosing || hasBareClosing) {
+            const expressionEnd = hasSpacedClosing ? spacedClosing : bareClosing;
             const closing = hasSpacedClosing ? spacedClosing + 1 : bareClosing;
-            return { 0: text.slice(opening, closing + 1), index: opening };
+            return {
+              index: opening,
+              lexeme: {
+                kind: "formula",
+                span: lineSpan(opening, closing + 1),
+                content: lineSpan(contentStart, expressionEnd),
+              },
+            };
           }
 
           if (lineEnd === -1) return null;
@@ -404,7 +449,7 @@ const formulaScanner: InlineScannerFactory = {
 // intentionally unusual opening-bracket rule, then `.*?` selects the first
 // `]]` on the same line and `\]*` greedily absorbs the rest of that closing
 // bracket run.
-const strongScanner: InlineScannerFactory = {
+const strongScanner: InlineScannerFactory<InlineLexeme> = {
   createScanner(text) {
     const nextTerminator = createMonotonicCursor((from) => nextLineTerminator(text, from));
     const nextClosing = createMonotonicCursor((from) => text.indexOf("]]", from));
@@ -444,7 +489,7 @@ const strongScanner: InlineScannerFactory = {
 
           let closingRunEnd = closing + 2;
           while (text[closingRunEnd] === "]") closingRunEnd += 1;
-          return { 0: text.slice(opening, closingRunEnd), index: opening };
+          return { index: opening, lexeme: { kind: "strong", span: lineSpan(opening, closingRunEnd) } };
         }
 
         return null;
@@ -457,7 +502,7 @@ const strongScanner: InlineScannerFactory = {
 // The latter preserves `[` in a label, which is the behaviour mbox wants, but
 // a failing exec rescans the rest of an unclosed input from every subsequent
 // `[`.
-const hrefFirstUrlScanner: InlineScannerFactory = {
+const hrefFirstUrlScanner: InlineScannerFactory<InlineLexeme> = {
   createScanner: (text) => ({
     next(from) {
       let opening = text.indexOf("[", from);
@@ -491,7 +536,17 @@ const hrefFirstUrlScanner: InlineScannerFactory = {
         // The legacy regexp's final non-whitespace character can itself be a
         // closing bracket, so `]]` terminates after the second bracket.
         if (text[closing + 1] === "]") closing += 1;
-        if (!isWhitespace(text[closing - 1])) return { 0: text.slice(opening, closing + 1), index: opening };
+        if (!isWhitespace(text[closing - 1])) {
+          return {
+            index: opening,
+            lexeme: {
+              kind: "href-first-link",
+              span: lineSpan(opening, closing + 1),
+              href: lineSpan(urlStart, urlEnd),
+              label: lineSpan(contentStart, closing),
+            },
+          };
+        }
 
         // Every candidate before this closing bracket has the same trailing
         // whitespace, so none can match. Skip them together rather than
@@ -503,9 +558,35 @@ const hrefFirstUrlScanner: InlineScannerFactory = {
     },
   }),
 };
-const contentFirstUrlRegExp = /\[[^[\]]*[^\s]\s+https?:\/\/[^\s\[\]]+\]/;
+
+// The captures are the regexp's own proof of where the label and href sit;
+// reading them in the adapter is scanner knowledge, not re-parsing.
+const contentFirstUrlRegExp = /\[([^[\]]*[^\s])\s+(https?:\/\/[^\s\[\]]+)\]/;
+const contentFirstUrlSource = regExpLexemeSource(contentFirstUrlRegExp, (match, span): InlineLexeme => {
+  const label = match[1];
+  const href = match[2];
+  if (label === undefined || href === undefined) {
+    throw new Error("scrapbox inline: content-first link regexp lost its captures");
+  }
+  const labelEnd = span.start + 1 + label.length;
+  const labelStart = span.start + 1 + (label.length - label.trimStart().length);
+  const hrefEnd = span.end - 1;
+  return {
+    kind: "content-first-link",
+    span,
+    href: lineSpan(hrefEnd - href.length, hrefEnd),
+    label: lineSpan(labelStart, labelEnd),
+  };
+});
 const bracketedUrlRegExp = /\[https?:\/\/[^\s\[\]]+\]/;
-const bareUrlScanner: InlineScannerFactory = {
+const bracketedUrlSource = regExpLexemeSource(bracketedUrlRegExp, (_match, span): InlineLexeme => ({
+  // `[url]` is the label-less form of a bracketed link.
+  kind: "href-first-link",
+  span,
+  href: lineSpan(span.start + 1, span.end - 1),
+  label: null,
+}));
+const bareUrlScanner: InlineScannerFactory<InlineLexeme> = {
   createScanner(text) {
     const nextHttp = createMonotonicCursor((from) => text.indexOf("http://", from));
     const nextHttps = createMonotonicCursor((from) => text.indexOf("https://", from));
@@ -522,10 +603,12 @@ const bareUrlScanner: InlineScannerFactory = {
           if (index + schemeLength < text.length && !isWhitespace(text[index + schemeLength]!)) {
             return {
               index,
-              resolve: () => {
+              // Finding the run's end walks the token, so it stays deferred:
+              // a losing candidate never pays for it.
+              resolveLexeme: () => {
                 let end = index + schemeLength;
                 while (end < text.length && !isWhitespace(text[end]!)) end += 1;
-                return text.slice(index, end);
+                return { kind: "bare-url", span: lineSpan(index, end) };
               },
             };
           }
@@ -539,6 +622,7 @@ const bareUrlScanner: InlineScannerFactory = {
     };
   },
 };
+const codeRegExp = /`.*?`/;
 // Scrapbox upstream recognizes only lowercase `.icon` (and lowercase `x`);
 // mbox's own notation intentionally has a separate, case-insensitive contract.
 const iconRegExp = /\[\/?[^[\]]+\.icon(?:[x*](?:[1-9]|1\d|20))?\]/;
@@ -558,12 +642,12 @@ function isHashTagCandidate(candidate: string): boolean {
 // hashtags. Preserve that boundary-only behavior without slicing: a tag at the
 // cursor is valid even after a consumed token, which the lookbehind pattern
 // above cannot see.
-function hashTagAtSegmentStart(text: string, cursor: number): InlineScanMatch | null {
+function hashTagAtSegmentStart(text: string, cursor: number): InlineScanMatch<InlineLexeme> | null {
   if (text[cursor] !== "#") return null;
   let end = cursor + 1;
   while (end < text.length && !/\s/.test(text[end])) end += 1;
   if (end === cursor + 1 || !isHashTagCandidate(text.slice(cursor, end))) return null;
-  return { index: cursor, resolve: () => text.slice(cursor, end) };
+  return { index: cursor, lexeme: { kind: "hash-tag", span: lineSpan(cursor, end) } };
 }
 
 function textNode(value: string, from: number): ScrapboxTextNode {
@@ -580,60 +664,6 @@ function normaliseDecos(rawDecos: string): string[] {
   return [...decos];
 }
 
-function createCodeNode(raw: string, from: number): ScrapboxCodeNode {
-  const to = from + raw.length;
-  return {
-    type: "code",
-    from,
-    to,
-    openingMarker: { from, to: from + 1 },
-    closingMarker: { from: to - 1, to },
-    content: { from: from + 1, to: to - 1 },
-    value: raw.slice(1, -1),
-  };
-}
-
-function createDecorationNode(raw: string, from: number): ScrapboxDecorationNode {
-  const to = from + raw.length;
-  const separatorIndex = raw.indexOf(" ");
-  const rawDecos = raw.slice(1, separatorIndex);
-  const contentFrom = from + separatorIndex + 1;
-  const contentTo = to - 1;
-  return {
-    type: "decoration",
-    from,
-    to,
-    rawDecos,
-    decos: normaliseDecos(rawDecos),
-    openingMarker: { from, to: contentFrom },
-    closingMarker: { from: contentTo, to },
-    content: { from: contentFrom, to: contentTo },
-    children: parseScrapboxInlineNested(raw.slice(separatorIndex + 1, -1), contentFrom, true),
-  };
-}
-
-function createStrongNode(raw: string, from: number): ScrapboxStrongNode {
-  const to = from + raw.length;
-  const contentFrom = from + 2;
-  const contentTo = to - 2;
-  const content = raw.slice(2, -2);
-  // A double-bracket icon is still represented as a strong node containing an
-  // icon. Rendering, rather than parsing, decides whether that exact shape
-  // receives the larger icon treatment.
-  const bracketedContent = `[${content}]`;
-  const iconMatch = iconRegExp.exec(bracketedContent);
-  const icon = iconMatch?.[0] === bracketedContent ? createIconNode(bracketedContent, contentFrom - 1) : undefined;
-  return {
-    type: "strong",
-    from,
-    to,
-    openingMarker: { from, to: contentFrom },
-    closingMarker: { from: contentTo, to },
-    content: { from: contentFrom, to: contentTo },
-    children: icon === undefined ? parseScrapboxInlineNested(content, contentFrom, true) : [{ ...icon, from: contentFrom, to: contentTo }],
-  };
-}
-
 function createInternalLinkNode(raw: string, from: number): ScrapboxInternalLinkNode {
   const to = from + raw.length;
   const href = raw.slice(1, -1);
@@ -646,91 +676,6 @@ function createInternalLinkNode(raw: string, from: number): ScrapboxInternalLink
     openingMarker: { from, to: from + 1 },
     closingMarker: { from: to - 1, to },
     target: { from: from + 1, to: to - 1 },
-  };
-}
-
-function createExternalLinkNode(raw: string, from: number): ScrapboxExternalLinkNode {
-  // A bare URL is the whole scanned run: Scrapbox ends it at whitespace only
-  // (fixture inline-bare-url.observed.json), so there is nothing to re-derive.
-  // One recorded deviation: upstream styles a content-free run like
-  // "https://]" as a link without an observable target, while mbox links it
-  // to the run itself -- the uniform rule wins over reproducing that gap.
-  if (!raw.startsWith("[")) {
-    return {
-      type: "externalLink",
-      from,
-      to: from + raw.length,
-      bracketed: false,
-      href: raw,
-      content: "",
-      hrefRange: { from, to: from + raw.length },
-      contentRange: null,
-    };
-  }
-
-  const inner = raw.slice(1, -1);
-  const innerBase = from + 1;
-  const isHrefFirst = /^https?:\/\/[^\s\[\]]/.test(inner);
-  // Every bracketed pattern's grammar guarantees a scheme-led run on the
-  // matched side, so this exec cannot fail.
-  const hrefMatch = (isHrefFirst ? /^https?:\/\/[^\s\[\]]+/ : /https?:\/\/[^\s\[\]]+$/).exec(inner)!;
-
-  const href = hrefMatch[0];
-  const hrefStart = innerBase + hrefMatch.index;
-  const hrefRange: ScrapboxRange = { from: hrefStart, to: hrefStart + href.length };
-
-  const contentRaw = isHrefFirst ? inner.slice(href.length) : inner.slice(0, hrefMatch.index - 1);
-  const contentStart = isHrefFirst ? innerBase + href.length : innerBase;
-  const content = contentRaw.trim();
-  const leadingWhitespace = contentRaw.length - contentRaw.trimStart().length;
-  const contentRange: ScrapboxRange | null =
-    content.length > 0 ? { from: contentStart + leadingWhitespace, to: contentStart + leadingWhitespace + content.length } : null;
-
-  return {
-    type: "externalLink",
-    from,
-    to: from + raw.length,
-    bracketed: true,
-    href,
-    content,
-    hrefRange,
-    contentRange,
-  };
-}
-
-function createImageNode(raw: string, from: number): ScrapboxImageNode {
-  const markerWidth = raw.startsWith("[[") ? 2 : 1;
-  const spaceIndex = raw.search(/\s/);
-  const first = spaceIndex === -1 ? raw.slice(markerWidth, -markerWidth) : raw.slice(markerWidth, spaceIndex);
-  const second = spaceIndex === -1 ? "" : raw.slice(spaceIndex, -markerWidth).replace(/^\s+/, "");
-  const secondQuestion = createMonotonicCursor((position: number) => second.indexOf("?", position));
-  const [src, link] = isImageUrlToken(second, 0, second.length, secondQuestion) ? [second, first] : [first, second];
-
-  return { type: "image", from, to: from + raw.length, src, link };
-}
-
-function createStrongImageNode(raw: string, from: number): ScrapboxStrongImageNode {
-  return { type: "strongImage", from, to: from + raw.length, src: raw.slice(2, -2) };
-}
-
-// The double-bracket scanner produces both image forms; whitespace is what
-// separates them, so its absence means the one-token strongImage.
-function createDoubleBracketImageNode(raw: string, from: number): ScrapboxImageNode | ScrapboxStrongImageNode {
-  return /\s/.test(raw) ? createImageNode(raw, from) : createStrongImageNode(raw, from);
-}
-
-function createFormulaNode(raw: string, from: number): ScrapboxFormulaNode {
-  const to = from + raw.length;
-  // `[$ ]` is a bare empty formula: its only space is the syntax separator,
-  // before contentStart. A spaced closer needs one additional source character.
-  const spacedClosing = raw.length > 4 && raw.at(-2) === " ";
-  const contentTo = to - (spacedClosing ? 2 : 1);
-  return {
-    type: "formula",
-    from,
-    to,
-    expression: raw.slice(3, spacedClosing ? -2 : -1),
-    content: { from: from + 3, to: contentTo },
   };
 }
 
@@ -749,43 +694,185 @@ function createIconNode(raw: string, from: number): ScrapboxIconNode {
   };
 }
 
-function createHashTagNode(raw: string, from: number): ScrapboxHashTagNode {
-  const to = from + raw.length;
-  return {
-    type: "hashTag",
-    from,
-    to,
-    href: raw.slice(1),
-    marker: { from, to: from + 1 },
-    target: { from: from + 1, to },
-  };
+/**
+ * The one total builder from a winning lexeme to a public AST node. Every
+ * `kind` is handled here and nowhere else; the switch is exhaustive by type.
+ * Absolute offsets exist only past {@link translateLineSpan} -- the single
+ * door out of the line-relative space the scanners work in.
+ */
+function materializeInlineLexeme(text: string, lexeme: InlineLexeme, base: number): ScrapboxInlineNode {
+  switch (lexeme.kind) {
+    case "code": {
+      const range = translateLineSpan(base, lexeme.span);
+      return {
+        type: "code",
+        ...range,
+        openingMarker: { from: range.from, to: range.from + 1 },
+        closingMarker: { from: range.to - 1, to: range.to },
+        content: { from: range.from + 1, to: range.to - 1 },
+        value: text.slice(lexeme.span.start + 1, lexeme.span.end - 1),
+      };
+    }
+    case "decoration": {
+      const range = translateLineSpan(base, lexeme.span);
+      const content = translateLineSpan(base, lexeme.content);
+      const rawDecos = text.slice(lexeme.span.start + 1, lexeme.content.start - 1);
+      return {
+        type: "decoration",
+        ...range,
+        rawDecos,
+        decos: normaliseDecos(rawDecos),
+        openingMarker: { from: range.from, to: content.from },
+        closingMarker: { from: content.to, to: range.to },
+        content,
+        children: parseScrapboxInlineNested(text.slice(lexeme.content.start, lexeme.content.end), content.from, true),
+      };
+    }
+    case "formula": {
+      const range = translateLineSpan(base, lexeme.span);
+      return {
+        type: "formula",
+        ...range,
+        expression: text.slice(lexeme.content.start, lexeme.content.end),
+        content: translateLineSpan(base, lexeme.content),
+      };
+    }
+    case "strong": {
+      const range = translateLineSpan(base, lexeme.span);
+      const contentFrom = range.from + 2;
+      const contentTo = range.to - 2;
+      const content = text.slice(lexeme.span.start + 2, lexeme.span.end - 2);
+      // A double-bracket icon is still represented as a strong node containing
+      // an icon. Rendering, rather than parsing, decides whether that exact
+      // shape receives the larger icon treatment.
+      const bracketedContent = `[${content}]`;
+      const iconMatch = iconRegExp.exec(bracketedContent);
+      const icon = iconMatch?.[0] === bracketedContent ? createIconNode(bracketedContent, contentFrom - 1) : undefined;
+      return {
+        type: "strong",
+        ...range,
+        openingMarker: { from: range.from, to: contentFrom },
+        closingMarker: { from: contentTo, to: range.to },
+        content: { from: contentFrom, to: contentTo },
+        children:
+          icon === undefined
+            ? parseScrapboxInlineNested(content, contentFrom, true)
+            : [{ ...icon, from: contentFrom, to: contentTo }],
+      };
+    }
+    case "image": {
+      const range = translateLineSpan(base, lexeme.span);
+      return {
+        type: "image",
+        ...range,
+        src: text.slice(lexeme.src.start, lexeme.src.end),
+        link: lexeme.link === null ? "" : text.slice(lexeme.link.start, lexeme.link.end),
+      };
+    }
+    case "strong-image": {
+      const range = translateLineSpan(base, lexeme.span);
+      return { type: "strongImage", ...range, src: text.slice(lexeme.src.start, lexeme.src.end) };
+    }
+    case "href-first-link":
+    case "content-first-link": {
+      const range = translateLineSpan(base, lexeme.span);
+      const label = lexeme.label;
+      return {
+        type: "externalLink",
+        ...range,
+        bracketed: true,
+        href: text.slice(lexeme.href.start, lexeme.href.end),
+        content: label === null ? "" : text.slice(label.start, label.end),
+        hrefRange: translateLineSpan(base, lexeme.href),
+        contentRange: label === null ? null : translateLineSpan(base, label),
+      };
+    }
+    case "bare-url": {
+      // The whole scanned run: Scrapbox ends a bare URL at whitespace only
+      // (fixture inline-bare-url.observed.json). One recorded deviation:
+      // upstream styles a content-free run like "https://]" as a link without
+      // an observable target, while mbox links it to the run itself -- the
+      // uniform rule wins over reproducing that gap.
+      const range = translateLineSpan(base, lexeme.span);
+      return {
+        type: "externalLink",
+        ...range,
+        bracketed: false,
+        href: text.slice(lexeme.span.start, lexeme.span.end),
+        content: "",
+        hrefRange: { from: range.from, to: range.to },
+        contentRange: null,
+      };
+    }
+    case "icon": {
+      const range = translateLineSpan(base, lexeme.span);
+      return createIconNode(text.slice(lexeme.span.start, lexeme.span.end), range.from);
+    }
+    case "internal-link": {
+      const range = translateLineSpan(base, lexeme.span);
+      return createInternalLinkNode(text.slice(lexeme.span.start, lexeme.span.end), range.from);
+    }
+    case "hash-tag": {
+      const range = translateLineSpan(base, lexeme.span);
+      return {
+        type: "hashTag",
+        ...range,
+        href: text.slice(lexeme.span.start + 1, lexeme.span.end),
+        marker: { from: range.from, to: range.from + 1 },
+        target: { from: range.from + 1, to: range.to },
+      };
+    }
+  }
 }
 
-const matchers: InlineMatcher[] = [
-  { nestedAllowed: false, patterns: [codeRegExp], create: createCodeNode },
-  { nestedAllowed: false, patterns: [decorationScanner], create: createDecorationNode },
-  { nestedAllowed: true, patterns: [formulaScanner], create: createFormulaNode },
-  { nestedAllowed: false, patterns: [doubleBracketSrcFirstImageScanner], create: createDoubleBracketImageNode },
-  { nestedAllowed: false, patterns: [strongScanner], create: createStrongNode },
-  { nestedAllowed: true, patterns: [srcFirstImageScanner, linkFirstImageScanner], create: createImageNode },
-  {
-    nestedAllowed: true,
-    patterns: [hrefFirstUrlScanner, contentFirstUrlRegExp, bracketedUrlRegExp, bareUrlScanner],
-    create: createExternalLinkNode,
-  },
-  { nestedAllowed: true, patterns: [iconRegExp], create: createIconNode },
-  { nestedAllowed: true, patterns: [internalLinkRegExp], create: createInternalLinkNode },
-  { nestedAllowed: true, patterns: [hashTagRegExp], matchAtSegmentStart: hashTagAtSegmentStart, create: createHashTagNode },
+interface InlineTokenSource {
+  nestedAllowed: boolean;
+  scanner: InlineScannerFactory<InlineLexeme>;
+}
+
+/**
+ * Grammar priority: candidates are selected by their leftmost start position,
+ * and list order breaks ties at the same position. This is Scrapbox's own
+ * ambiguity-resolution order, not a general framework convention.
+ */
+const tokenSources: InlineTokenSource[] = [
+  { nestedAllowed: false, scanner: regExpLexemeSource(codeRegExp, (_match, span): InlineLexeme => ({ kind: "code", span })) },
+  { nestedAllowed: false, scanner: decorationScanner },
+  { nestedAllowed: true, scanner: formulaScanner },
+  { nestedAllowed: false, scanner: doubleBracketSrcFirstImageScanner },
+  { nestedAllowed: false, scanner: strongScanner },
+  { nestedAllowed: true, scanner: srcFirstImageScanner },
+  { nestedAllowed: true, scanner: linkFirstImageScanner },
+  { nestedAllowed: true, scanner: hrefFirstUrlScanner },
+  { nestedAllowed: true, scanner: contentFirstUrlSource },
+  { nestedAllowed: true, scanner: bracketedUrlSource },
+  { nestedAllowed: true, scanner: bareUrlScanner },
+  { nestedAllowed: true, scanner: regExpLexemeSource(iconRegExp, (_match, span): InlineLexeme => ({ kind: "icon", span })) },
+  { nestedAllowed: true, scanner: regExpLexemeSource(internalLinkRegExp, (_match, span): InlineLexeme => ({ kind: "internal-link", span })) },
+  { nestedAllowed: true, scanner: regExpLexemeSource(hashTagRegExp, (_match, span): InlineLexeme => ({ kind: "hash-tag", span })) },
 ];
+
+interface InlineCursorSource {
+  nestedAllowed: boolean;
+  /**
+   * A grammar whose validity depends on where the cursor IS -- not merely on
+   * positions at or after it -- cannot use the cached-candidate contract, so
+   * the driver asks this afresh at every cursor. A candidate returned here
+   * loses every same-position tie to token-source candidates.
+   */
+  match: (text: string, cursor: number) => InlineScanMatch<InlineLexeme> | null;
+}
+
+const cursorSources: InlineCursorSource[] = [{ nestedAllowed: true, match: hashTagAtSegmentStart }];
 
 /**
  * Parse the inline content of a single Scrapbox line into offset-aware nodes.
  *
- * Tokens are selected by their leftmost start position. Matcher order, then
- * pattern order, breaks ties at the same position. Each pattern is bound to
- * this input once and its next match is cached, so its scan position only
- * advances through the input once. `nested` content skips the matchers mbox
- * does not re-enter (code, decoration, strong).
+ * Tokens are selected by their leftmost start position; source order breaks
+ * ties at the same position. Each source is bound to this input once and its
+ * next match is cached, so its scan position only advances through the input
+ * once. `nested` content skips the sources mbox does not re-enter (code,
+ * decoration, strong).
  */
 export function parseScrapboxInline(text: string, base = 0): ScrapboxInlineNode[] {
   return parseScrapboxInlineNested(text, base, false);
@@ -793,60 +880,44 @@ export function parseScrapboxInline(text: string, base = 0): ScrapboxInlineNode[
 
 function parseScrapboxInlineNested(text: string, base: number, nested: boolean): ScrapboxInlineNode[] {
   interface ScannerState {
-    scanner: InlineScanner;
-    next: InlineScanMatch | null;
+    scanner: InlineScanner<InlineLexeme>;
+    next: InlineScanMatch<InlineLexeme> | null;
     initialized: boolean;
   }
 
-  // Holds the MATCH, not its text. Arbitration below compares `index` only, and
-  // a deferred match has no text to read until it wins -- which is enforced by
-  // the type, not by discipline.
-  interface Candidate {
-    matcher: InlineMatcher;
-    match: InlineScanMatch;
-  }
-
-  const activeMatchers = matchers.filter((matcher) => !nested || matcher.nestedAllowed);
-  // Every pattern is bound to this parse's input here, once. A scanner cannot
+  // Every source is bound to this parse's input here, once. A scanner cannot
   // read another document's positions, because it never sees another document.
-  const scanners = activeMatchers.flatMap((matcher) =>
-    matcher.patterns.map((pattern) => {
-      const state: ScannerState = {
-        scanner: instantiateInlinePattern(pattern, text),
-        next: null,
-        initialized: false,
-      };
-      return { matcher, state };
-    }),
-  );
-  const segmentStartMatchers = activeMatchers.flatMap((matcher) =>
-    matcher.matchAtSegmentStart === undefined ? [] : [{ matcher, matchAtSegmentStart: matcher.matchAtSegmentStart }],
-  );
+  const states: ScannerState[] = tokenSources
+    .filter((source) => !nested || source.nestedAllowed)
+    .map((source) => ({ scanner: source.scanner.createScanner(text), next: null, initialized: false }));
+  const activeCursorSources = cursorSources.filter((source) => !nested || source.nestedAllowed);
   const nodes: ScrapboxInlineNode[] = [];
 
   let cursor = 0;
   while (cursor < text.length) {
-    let candidate: Candidate | null = null;
+    // Holds the MATCH, not its lexeme. Arbitration compares `index` only, and
+    // a deferred match has no lexeme to read until it wins -- enforced by the
+    // type, not by discipline.
+    let candidate: InlineScanMatch<InlineLexeme> | null = null;
 
-    for (const { matcher, state } of scanners) {
+    for (const state of states) {
       // A cached match stays valid until it has been consumed.
       if (!state.initialized || (state.next !== null && state.next.index < cursor)) {
         state.next = state.scanner.next(cursor);
         state.initialized = true;
       }
 
-      const match = state.next;
-      if (match !== null && (candidate === null || match.index < candidate.match.index)) {
-        candidate = { matcher, match };
+      if (state.next !== null && (candidate === null || state.next.index < candidate.index)) {
+        candidate = state.next;
       }
     }
 
     // Cursor-dependent grammars sit outside the cache above, so ask them
     // afresh; their candidates lose same-position ties by the strict `<`.
-    for (const { matcher, matchAtSegmentStart } of segmentStartMatchers) {
-      const match = matchAtSegmentStart(text, cursor);
-      if (match !== null && (candidate === null || match.index < candidate.match.index)) {
-        candidate = { matcher, match };
+    for (const source of activeCursorSources) {
+      const match = source.match(text, cursor);
+      if (match !== null && (candidate === null || match.index < candidate.index)) {
+        candidate = match;
       }
     }
 
@@ -855,12 +926,14 @@ function parseScrapboxInlineNested(text: string, base: number, nested: boolean):
       break;
     }
 
-    // Only now is the text produced -- for the one candidate that won.
-    const raw = inlineMatchText(candidate.match);
-    const index = candidate.match.index;
-    if (index > cursor) nodes.push(textNode(text.slice(cursor, index), base + cursor));
-    nodes.push(candidate.matcher.create(raw, base + index));
-    cursor = index + raw.length;
+    // Only now is the lexeme produced -- for the one candidate that won.
+    const lexeme = inlineMatchLexeme(candidate);
+    if (lexeme.span.start !== candidate.index || lexeme.span.end <= lexeme.span.start || lexeme.span.end > text.length) {
+      throw new Error("scrapbox inline: a scanner's lexeme span disagrees with its candidate");
+    }
+    if (candidate.index > cursor) nodes.push(textNode(text.slice(cursor, candidate.index), base + cursor));
+    nodes.push(materializeInlineLexeme(text, lexeme, base));
+    cursor = lexeme.span.end;
   }
 
   return nodes;
