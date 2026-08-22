@@ -5,7 +5,19 @@ import {
   instantiateInlinePattern,
   type InlineScanner,
   type InlineScannerFactory,
+  type InlineScanMatch,
 } from "./inline-scanner-kit.js";
+
+describe("InlineScanMatch", () => {
+  it("keeps a candidate's text unreadable without narrowing", () => {
+    const match = { index: 0, resolve: () => "x" } as InlineScanMatch;
+    // @ts-expect-error the union has no common text member to read
+    void match[0];
+    // @ts-expect-error resolving requires narrowing to the deferred member
+    void match.resolve;
+    expect(match.index).toBe(0);
+  });
+});
 
 describe("instantiateInlinePattern", () => {
   it("binds a RegExp to the parse input and searches from the requested position", () => {
