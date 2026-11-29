@@ -268,7 +268,7 @@ The shipped notations are built from one further pattern: hide a span's syntax m
 
 ```ts
 import type { Text } from "@codemirror/state";
-import { createContentMarkSpec, type MboxDecorationSpec, type MboxPlugin } from "@synpuls/mbox";
+import { createContentMarkSpec, type MboxDecorationSpec, type MboxPlugin } from "@futaba-soft/mbox";
 
 // ==text== renders highlighted, with the == markers hidden until edited.
 const cache = new WeakMap<Text, { from: number; to: number; line: number }[]>();
