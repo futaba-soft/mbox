@@ -7,7 +7,7 @@
 // notation, mbox's own included, assembles itself in its entry file.
 
 import { EditorState, type EditorStateConfig, type Extension } from "@codemirror/state";
-import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, redo } from "@codemirror/commands";
 import { indentOnInput } from "@codemirror/language";
 import {
   drawSelection,
@@ -16,6 +16,7 @@ import {
   highlightActiveLine,
   highlightActiveLineGutter,
   highlightSpecialChars,
+  type KeyBinding,
   keymap,
 } from "@codemirror/view";
 import type { MboxThemeSpec } from "./plugin.js";
@@ -199,6 +200,21 @@ function presentationExtensionsFor(presentation: MboxEditorPresentation | undefi
   return extensions;
 }
 
+// historyKeymap's redo returns false when there is nothing to redo, and
+// CodeMirror then retries a shifted key without its Shift. On Linux that turns
+// Ctrl-Shift-z with an empty redo stack into Ctrl-z, so mashing redo past the
+// end alternates redo and undo. These take the same keys first and always
+// claim them, so a surplus redo press is a no-op on every platform.
+const redoKeymap: readonly KeyBinding[] = [
+  { key: "Mod-y", mac: "Mod-Shift-z", run: claimRedo, preventDefault: true },
+  { linux: "Ctrl-Shift-z", run: claimRedo, preventDefault: true },
+];
+
+function claimRedo(view: EditorView): boolean {
+  redo(view);
+  return true;
+}
+
 const mboxEditorSetup: Extension = [
   highlightSpecialChars(),
   history(),
@@ -206,5 +222,5 @@ const mboxEditorSetup: Extension = [
   dropCursor(),
   EditorState.allowMultipleSelections.of(true),
   indentOnInput(),
-  keymap.of([...defaultKeymap, ...historyKeymap]),
+  keymap.of([...defaultKeymap, ...redoKeymap, ...historyKeymap]),
 ];
