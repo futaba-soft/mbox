@@ -68,7 +68,7 @@ test("undo and redo mashing round-trips the document and its decorations", async
   expect(await currentEditorDoc(page)).not.toBe(afterEdits);
 
   for (let press = 0; press < 12; press += 1) {
-    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await page.keyboard.press("ControlOrMeta+Shift+KeyZ");
   }
   expect(await currentEditorDoc(page)).toBe(afterEdits);
 
