@@ -47,11 +47,11 @@ ${importOnly ? "" : SMOKE_DOM_IMPORT}
 import assert from "node:assert/strict";
 
 // Every exports-map subpath must resolve from the installed package.
-const root = await import("@synpuls/mbox");
-const testing = await import("@synpuls/mbox/testing");
-const gfm = await import("@synpuls/mbox/gfm");
-const hatena = await import("@synpuls/mbox/hatena");
-const scrapbox = await import("@synpuls/mbox/scrapbox");
+const root = await import("@futaba-soft/mbox");
+const testing = await import("@futaba-soft/mbox/testing");
+const gfm = await import("@futaba-soft/mbox/gfm");
+const hatena = await import("@futaba-soft/mbox/hatena");
+const scrapbox = await import("@futaba-soft/mbox/scrapbox");
 
 // createDocumentCache is the only removed API with a runtime value. Type-only
 // exports are checked by the consumer typecheck below.
@@ -74,8 +74,8 @@ console.log("smoke assertions passed");
 // exports map and generated declaration files, rather than source aliases,
 // define the public surface under test.
 const PUBLIC_SURFACE = `
-import { createContentMarkSpec, createEditorState, createMboxExtension } from "@synpuls/mbox";
-import type { CreateEditorStateOptions, ImageKitMeasureClassNames, MboxPlugin, SharedMboxEditorOptions } from "@synpuls/mbox";
+import { createContentMarkSpec, createEditorState, createMboxExtension } from "@futaba-soft/mbox";
+import type { CreateEditorStateOptions, ImageKitMeasureClassNames, MboxPlugin, SharedMboxEditorOptions } from "@futaba-soft/mbox";
 
 const imageKitMeasureClassNames: ImageKitMeasureClassNames = { measure: "measure" };
 void imageKitMeasureClassNames;
@@ -111,68 +111,68 @@ const scratchNotationState = createEditorState({
 void scratchNotationState;
 
 // @ts-expect-error -- MboxPluginsOptions is not public
-import type { MboxPluginsOptions } from "@synpuls/mbox";
+import type { MboxPluginsOptions } from "@futaba-soft/mbox";
 // @ts-expect-error -- ParseMboxDocumentOptions is not public
-import type { ParseMboxDocumentOptions } from "@synpuls/mbox";
+import type { ParseMboxDocumentOptions } from "@futaba-soft/mbox";
 // @ts-expect-error -- MboxBlockParser is not public
-import type { MboxBlockParser } from "@synpuls/mbox";
+import type { MboxBlockParser } from "@futaba-soft/mbox";
 // @ts-expect-error -- MboxBlockParserContext is not public
-import type { MboxBlockParserContext } from "@synpuls/mbox";
+import type { MboxBlockParserContext } from "@futaba-soft/mbox";
 // @ts-expect-error -- MboxBlockParseResult is not public
-import type { MboxBlockParseResult } from "@synpuls/mbox";
+import type { MboxBlockParseResult } from "@futaba-soft/mbox";
 // @ts-expect-error -- createDocumentCache is not public
-import { createDocumentCache } from "@synpuls/mbox";
+import { createDocumentCache } from "@futaba-soft/mbox";
 // @ts-expect-error -- createMarkSpec is not public
-import { createMarkSpec } from "@synpuls/mbox";
+import { createMarkSpec } from "@futaba-soft/mbox";
 // @ts-expect-error -- createReplaceSpec is not public
-import { createReplaceSpec } from "@synpuls/mbox";
+import { createReplaceSpec } from "@futaba-soft/mbox";
 // @ts-expect-error -- createWidgetSpec is not public
-import { createWidgetSpec } from "@synpuls/mbox";
+import { createWidgetSpec } from "@futaba-soft/mbox";
 // @ts-expect-error -- createMboxDecorationSet is not public
-import { createMboxDecorationSet } from "@synpuls/mbox";
+import { createMboxDecorationSet } from "@futaba-soft/mbox";
 // @ts-expect-error -- DocumentCache is not public
-import type { DocumentCache } from "@synpuls/mbox";
+import type { DocumentCache } from "@futaba-soft/mbox";
 // @ts-expect-error -- DocumentCacheEntry is not public
-import type { DocumentCacheEntry } from "@synpuls/mbox";
+import type { DocumentCacheEntry } from "@futaba-soft/mbox";
 // @ts-expect-error -- ScrapboxInlineOptions is not public
-import type { ScrapboxInlineOptions as RootScrapboxInlineOptions } from "@synpuls/mbox";
+import type { ScrapboxInlineOptions as RootScrapboxInlineOptions } from "@futaba-soft/mbox";
 // @ts-expect-error -- ScrapboxInlineOptions is not public
-import type { ScrapboxInlineOptions as SubpathScrapboxInlineOptions } from "@synpuls/mbox/scrapbox";
+import type { ScrapboxInlineOptions as SubpathScrapboxInlineOptions } from "@futaba-soft/mbox/scrapbox";
 
 // Notation-specific APIs are subpath-only; keeping them out of the root makes
 // the root entry point a focused mbox/core surface.
 // @ts-expect-error -- gfmPlugins is not public from the root
-import { gfmPlugins as rootGfmPlugins } from "@synpuls/mbox";
+import { gfmPlugins as rootGfmPlugins } from "@futaba-soft/mbox";
 // @ts-expect-error -- gfmDefaultPresentationTheme is not public from the root
-import { gfmDefaultPresentationTheme as rootGfmDefaultPresentationTheme } from "@synpuls/mbox";
+import { gfmDefaultPresentationTheme as rootGfmDefaultPresentationTheme } from "@futaba-soft/mbox";
 // @ts-expect-error -- GfmDocument is not public from the root
-import type { GfmDocument as RootGfmDocument } from "@synpuls/mbox";
+import type { GfmDocument as RootGfmDocument } from "@futaba-soft/mbox";
 // @ts-expect-error -- GfmPluginsOptions is not public from the root
-import type { GfmPluginsOptions as RootGfmPluginsOptions } from "@synpuls/mbox";
-import { gfmDefaultPresentationTheme, gfmPlugins } from "@synpuls/mbox/gfm";
-import type { GfmDocument, GfmPluginsOptions } from "@synpuls/mbox/gfm";
+import type { GfmPluginsOptions as RootGfmPluginsOptions } from "@futaba-soft/mbox";
+import { gfmDefaultPresentationTheme, gfmPlugins } from "@futaba-soft/mbox/gfm";
+import type { GfmDocument, GfmPluginsOptions } from "@futaba-soft/mbox/gfm";
 
 // @ts-expect-error -- hatenaPlugins is not public from the root
-import { hatenaPlugins as rootHatenaPlugins } from "@synpuls/mbox";
+import { hatenaPlugins as rootHatenaPlugins } from "@futaba-soft/mbox";
 // @ts-expect-error -- hatenaDefaultPresentationTheme is not public from the root
-import { hatenaDefaultPresentationTheme as rootHatenaDefaultPresentationTheme } from "@synpuls/mbox";
+import { hatenaDefaultPresentationTheme as rootHatenaDefaultPresentationTheme } from "@futaba-soft/mbox";
 // @ts-expect-error -- HatenaDocument is not public from the root
-import type { HatenaDocument as RootHatenaDocument } from "@synpuls/mbox";
+import type { HatenaDocument as RootHatenaDocument } from "@futaba-soft/mbox";
 // @ts-expect-error -- HatenaPluginsOptions is not public from the root
-import type { HatenaPluginsOptions as RootHatenaPluginsOptions } from "@synpuls/mbox";
-import { hatenaDefaultPresentationTheme, hatenaPlugins } from "@synpuls/mbox/hatena";
-import type { HatenaDocument, HatenaPluginsOptions } from "@synpuls/mbox/hatena";
+import type { HatenaPluginsOptions as RootHatenaPluginsOptions } from "@futaba-soft/mbox";
+import { hatenaDefaultPresentationTheme, hatenaPlugins } from "@futaba-soft/mbox/hatena";
+import type { HatenaDocument, HatenaPluginsOptions } from "@futaba-soft/mbox/hatena";
 
 // @ts-expect-error -- scrapboxPlugins is not public from the root
-import { scrapboxPlugins as rootScrapboxPlugins } from "@synpuls/mbox";
+import { scrapboxPlugins as rootScrapboxPlugins } from "@futaba-soft/mbox";
 // @ts-expect-error -- scrapboxDefaultPresentationTheme is not public from the root
-import { scrapboxDefaultPresentationTheme as rootScrapboxDefaultPresentationTheme } from "@synpuls/mbox";
+import { scrapboxDefaultPresentationTheme as rootScrapboxDefaultPresentationTheme } from "@futaba-soft/mbox";
 // @ts-expect-error -- ScrapboxDocument is not public from the root
-import type { ScrapboxDocument as RootScrapboxDocument } from "@synpuls/mbox";
+import type { ScrapboxDocument as RootScrapboxDocument } from "@futaba-soft/mbox";
 // @ts-expect-error -- ScrapboxPluginsOptions is not public from the root
-import type { ScrapboxPluginsOptions as RootScrapboxPluginsOptions } from "@synpuls/mbox";
-import { scrapboxDefaultPresentationTheme, scrapboxPlugins } from "@synpuls/mbox/scrapbox";
-import type { ScrapboxDocument, ScrapboxPluginsOptions } from "@synpuls/mbox/scrapbox";
+import type { ScrapboxPluginsOptions as RootScrapboxPluginsOptions } from "@futaba-soft/mbox";
+import { scrapboxDefaultPresentationTheme, scrapboxPlugins } from "@futaba-soft/mbox/scrapbox";
+import type { ScrapboxDocument, ScrapboxPluginsOptions } from "@futaba-soft/mbox/scrapbox";
 
 // @ts-expect-error -- debugLineNumbers is not public
 createEditorState({ debugLineNumbers: true } satisfies CreateEditorStateOptions);

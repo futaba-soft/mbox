@@ -20,7 +20,7 @@ To react to edits, pass an update listener like any CodeMirror app:
 
 ```ts
 import { EditorView } from "@codemirror/view";
-import { createGfmEditor } from "@synpuls/mbox/gfm";
+import { createGfmEditor } from "@futaba-soft/mbox/gfm";
 
 createGfmEditor({
   parent: document.querySelector("#editor")!,
@@ -50,10 +50,10 @@ function Editor() {
 Each notation lives at its own sub-path with a matching `createXxxEditor` / `createXxxEditorState` pair. You never need to look up a notation string.
 
 ```ts
-import { createGfmEditor } from "@synpuls/mbox/gfm";           // GitHub Flavored Markdown
-import { createScrapboxEditor } from "@synpuls/mbox/scrapbox"; // Scrapbox notation
-import { createHatenaEditor } from "@synpuls/mbox/hatena";     // Hatena notation
-import { createMboxEditor } from "@synpuls/mbox";              // mbox's own notation
+import { createGfmEditor } from "@futaba-soft/mbox/gfm";           // GitHub Flavored Markdown
+import { createScrapboxEditor } from "@futaba-soft/mbox/scrapbox"; // Scrapbox notation
+import { createHatenaEditor } from "@futaba-soft/mbox/hatena";     // Hatena notation
+import { createMboxEditor } from "@futaba-soft/mbox";              // mbox's own notation
 ```
 
 `createXxxEditorState` returns just the `EditorState` (for when you want to assemble the `EditorView` yourself). `createXxxEditor` additionally takes a `parent` and returns a fully assembled `EditorView`.
@@ -175,7 +175,7 @@ Every `createXxxEditor` / `createXxxEditorState` accepts `extensions`, which are
 
 ```ts
 import { EditorView } from "@codemirror/view";
-import { createGfmEditor } from "@synpuls/mbox/gfm";
+import { createGfmEditor } from "@futaba-soft/mbox/gfm";
 
 createGfmEditor({
   parent: document.querySelector("#editor")!,
@@ -224,8 +224,8 @@ createGfmEditor({
 An `MboxPlugin` is just data. It carries arbitrary CodeMirror `extensions`, a `keymap`, a `theme`, and a `decorations` function that receives the current `MboxDecorationContext` and returns decoration specs. Pass it through `extraPlugins`.
 
 ```ts
-import type { MboxPlugin } from "@synpuls/mbox";
-import { createGfmEditor } from "@synpuls/mbox/gfm";
+import type { MboxPlugin } from "@futaba-soft/mbox";
+import { createGfmEditor } from "@futaba-soft/mbox/gfm";
 
 const todoHighlightPlugin: MboxPlugin = {
   theme: {
@@ -249,7 +249,7 @@ createGfmEditor({
 A notation is nothing more than a list of these. `extraPlugins` adds yours to an existing one; to build a notation of your own instead, pass your list to `createMboxExtension` and hand the result to `createEditorState` as an extension. The four that ship are assembled exactly this way, so a notation you write gets the same focused-line reveal, the same containment, and the same test helpers. Your `decorations` receives the `EditorState`, so its syntax is whatever you parse out of the document text — cache the parse against `state.doc`, which is a fresh object only when the text actually changes.
 
 ```ts
-import { createEditorState, createEditorView, createMboxExtension } from "@synpuls/mbox";
+import { createEditorState, createEditorView, createMboxExtension } from "@futaba-soft/mbox";
 
 createEditorView({
   parent: document.querySelector("#editor")!,
@@ -268,11 +268,11 @@ Give a plugin a `name` when you need reports to identify it: `onDecorationError`
 includes `pluginName` and `pluginIndex`, and lowering errors also include the
 failed `spec`.
 
-When testing a plugin like this, `@synpuls/mbox/testing` exports `createTestContext`, which builds an `MboxDecorationContext` directly from a document string, and `validateDecorationSpecs`. The latter runs specs through the same normalization and lowering used in production: empty mark and replace ranges are normalized, while invalid positions and reversed ranges fail the test before they reach an editor.
+When testing a plugin like this, `@futaba-soft/mbox/testing` exports `createTestContext`, which builds an `MboxDecorationContext` directly from a document string, and `validateDecorationSpecs`. The latter runs specs through the same normalization and lowering used in production: empty mark and replace ranges are normalized, while invalid positions and reversed ranges fail the test before they reach an editor.
 
 ## Public API surface
 
-Every symbol exported from `@synpuls/mbox`, `@synpuls/mbox/gfm`, `@synpuls/mbox/hatena`, `@synpuls/mbox/scrapbox`, and `@synpuls/mbox/testing` is supported API. Some internal modules ship inside the published package's `dist/` folder as build artifacts, but they are not listed in `package.json`'s `exports`, importing them directly is unsupported, and they may change or be removed without notice.
+Every symbol exported from `@futaba-soft/mbox`, `@futaba-soft/mbox/gfm`, `@futaba-soft/mbox/hatena`, `@futaba-soft/mbox/scrapbox`, and `@futaba-soft/mbox/testing` is supported API. Some internal modules ship inside the published package's `dist/` folder as build artifacts, but they are not listed in `package.json`'s `exports`, importing them directly is unsupported, and they may change or be removed without notice.
 
 ## Styling
 

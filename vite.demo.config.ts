@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
 
-// Static build of the demo pages for GitHub Pages (https://synpuls.github.io/mbox/).
+// Static build of the demo pages for GitHub Pages (https://futaba-soft.github.io/mbox/).
 // The library build stays in vite.config.ts; this config only exists because a
 // lib-mode config cannot also emit multi-page HTML. Same "mbox" alias so the
 // demo sources keep importing the library the way a real consumer would.

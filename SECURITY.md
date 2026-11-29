@@ -48,7 +48,7 @@ Please **do not** open a public issue for security problems.
 
 Report privately through GitHub's private vulnerability reporting: go to the
 repository's **Security** tab and choose **"Report a vulnerability"**
-(https://github.com/synpuls/mbox/security/advisories/new). This keeps the report
+(https://github.com/futaba-soft/mbox/security/advisories/new). This keeps the report
 confidential until a fix is available.
 
 Include, where possible: affected version, a description of the issue, and a

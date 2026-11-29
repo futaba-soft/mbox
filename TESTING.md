@@ -147,7 +147,7 @@ normalized there; malformed coordinates (a reversed range or an out-of-bounds
 position) and a replace range crossing a line break fail the test. Asserting
 on the raw array alone cannot catch the latter.
 
-## 8. The `@synpuls/mbox/testing` contract
+## 8. The `@futaba-soft/mbox/testing` contract
 
 `createTestContext` and `validateDecorationSpecs` are **shipped public API**
 for third-party plugin authors, not internal scaffolding: they are included in

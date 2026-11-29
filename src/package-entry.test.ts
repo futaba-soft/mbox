@@ -15,7 +15,7 @@ describe("package entry", () => {
   it("points package exports at the built library output", () => {
     const packageJson = JSON.parse(readFileSync(resolve(process.cwd(), "package.json"), "utf8"));
 
-    expect(packageJson.name).toBe("@synpuls/mbox");
+    expect(packageJson.name).toBe("@futaba-soft/mbox");
     expect(packageJson.description).toContain("CodeMirror 6");
     expect(packageJson.type).toBe("module");
     expect(packageJson.main).toBe("./dist/index.js");

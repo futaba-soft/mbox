@@ -1,5 +1,5 @@
 {
-  "name": "@synpuls/mbox",
+  "name": "@futaba-soft/mbox",
   "version": "0.2.0",
   "description": "CodeMirror 6 based structured text editor with focused-line raw syntax editing.",
   "type": "module",
@@ -7,14 +7,14 @@
     "node": ">=18"
   },
   "packageManager": "npm@10.9.8",
-  "author": "synpuls",
-  "homepage": "https://github.com/synpuls/mbox#readme",
+  "author": "futaba-soft",
+  "homepage": "https://github.com/futaba-soft/mbox#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/synpuls/mbox.git"
+    "url": "git+https://github.com/futaba-soft/mbox.git"
   },
   "bugs": {
-    "url": "https://github.com/synpuls/mbox/issues"
+    "url": "https://github.com/futaba-soft/mbox/issues"
   },
   "publishConfig": {
     "access": "public"
